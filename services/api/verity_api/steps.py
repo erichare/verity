@@ -41,6 +41,7 @@ from .references import load_reference_by_id
 steps = APIRouter(prefix="/v1")
 
 _LAMBDA_S, _LAMBDA_C = DEFAULT_SCORER_CONFIG.lambda_s, DEFAULT_SCORER_CONFIG.lambda_c
+_ORIENTATION = DEFAULT_SCORER_CONFIG.orientation
 
 
 def _artifact_or_404(handle: str):
@@ -177,10 +178,12 @@ def step_preprocess(
 )
 def step_signature(surface: str = Form(...)) -> dict:
     """The full striated pipeline for one land — form removal, roughness isolation,
-    FFT orientation, groove crop — to the 1-D across-striae signature. The `preview` is
-    byte-identical to `include=trace` (it goes through the same `land_trace`)."""
+    striae orientation, groove crop — to the 1-D across-striae signature. The
+    orientation is the deployed one, a lean search on this land alone. A bullet
+    comparison gives all lands of a bullet one consensus lean instead, so its
+    `include=trace` can differ slightly from this land on its own."""
     s = _surface_or_400(surface)
-    trace = land_trace(s, lambda_s=_LAMBDA_S, lambda_c=_LAMBDA_C)
+    trace = land_trace(s, lambda_s=_LAMBDA_S, lambda_c=_LAMBDA_C, orientation=_ORIENTATION)
     art = STORE.put_array(
         trace.signature,
         kind="signature.1d",
@@ -192,7 +195,13 @@ def step_signature(surface: str = Form(...)) -> dict:
         produced_by={
             "step": "signature",
             "code": "verity.signature.striation_signature (via land_trace)",
-            "params": {"lambda_s": _LAMBDA_S, "lambda_c": _LAMBDA_C, "orient": True, "keep": 0.5},
+            "params": {
+                "lambda_s": _LAMBDA_S,
+                "lambda_c": _LAMBDA_C,
+                "orient": True,
+                "orientation": _ORIENTATION,
+                "keep": 0.5,
+            },
             "inputs": [surface],
             "engine_version": engine_version(),
         },

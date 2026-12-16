@@ -20,8 +20,9 @@ from pathlib import Path
 
 import numpy as np
 
-from verity import Surface, striation_signature
+from verity import Surface, bullet_signatures, striation_signature
 from verity.aggregate import bullet_score  # noqa: F401  (re-exported for callers)
+from verity.region import DEFAULT_ORIENTATION, ORIENTATIONS
 
 # Bandpass cutoffs (metres) for the bullet-striae individualizing band.
 LAMBDA_S = float(os.environ.get("VERITY_LAMBDA_S", 4e-6))  # drop measurement noise
@@ -29,6 +30,24 @@ LAMBDA_C = float(os.environ.get("VERITY_LAMBDA_C", 250e-6))  # drop waviness/for
 # Rotate each land to canonical striae orientation before collapsing (vs. assume
 # striae already run along the long axis). Toggle with VERITY_ORIENT=0.
 ORIENT = os.environ.get("VERITY_ORIENT", "1") not in ("0", "false", "False")
+# How oriented lands are straightened (see verity.region). The default is the deployed
+# one. Set VERITY_ORIENTATION=spectral to reproduce results from before December 2026.
+ORIENTATION = os.environ.get("VERITY_ORIENTATION", DEFAULT_ORIENTATION)
+if ORIENTATION not in ORIENTATIONS:
+    raise ValueError(f"VERITY_ORIENTATION must be one of {ORIENTATIONS}, got {ORIENTATION!r}")
+
+
+def bullet_land_signatures(surfaces: list[Surface]) -> list[np.ndarray]:
+    """One bullet's land signatures, made the way the deployed bullet comparison makes
+    them. Under the search orientation every land shares the bullet's consensus lean."""
+    if not ORIENT:
+        return [
+            striation_signature(s, lambda_s=LAMBDA_S, lambda_c=LAMBDA_C, orient=False)
+            for s in surfaces
+        ]
+    return bullet_signatures(
+        surfaces, lambda_s=LAMBDA_S, lambda_c=LAMBDA_C, orientation=ORIENTATION
+    )
 
 
 def _catalog_dir() -> Path:
@@ -84,16 +103,13 @@ def load_bullet_signatures(session, store, barrel: int, bullet: int) -> list[np.
         select(m.Land).where(m.Land.bullet_id == bullet_row.id).order_by(m.Land.position)
     ).all()
 
-    signatures = []
+    surfaces = []
     for land in lands:
         scan = session.exec(select(m.Scan).where(m.Scan.land_id == land.id)).first()
         if scan is None:
             continue
-        surface = read_surface(store.get(scan.content_hash))
-        signatures.append(
-            striation_signature(surface, lambda_s=LAMBDA_S, lambda_c=LAMBDA_C, orient=ORIENT)
-        )
-    return signatures
+        surfaces.append(read_surface(store.get(scan.content_hash)))
+    return bullet_land_signatures(surfaces) if surfaces else []
 
 
 def evaluate(barrels: range = range(1, 11)) -> dict:

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from dataclasses import replace
 
 from verity.areal import DEFAULT_LAMBDA_C, DEFAULT_LAMBDA_S
 from verity.decision import DEFAULT_SCORER_CONFIG, ScorerConfig, default_n_boot
@@ -44,11 +45,18 @@ def _steps(
     striated = domain in {"striated", "toolmark"}
     # The deployed impressed pipeline preserves areal_signature's 150 um long
     # cutoff. ScorerConfig's 250 um cutoff describes the striated branch.
-    if domain == "impressed" and cfg.config_hash == DEFAULT_SCORER_CONFIG.config_hash:
+    # Orientation never reaches the impressed path, so it does not count as an override.
+    impressed_cfg = replace(cfg, orientation=DEFAULT_SCORER_CONFIG.orientation)
+    if domain == "impressed" and impressed_cfg.config_hash == DEFAULT_SCORER_CONFIG.config_hash:
         lambda_s, lambda_c = DEFAULT_LAMBDA_S, DEFAULT_LAMBDA_C
     else:
         lambda_s, lambda_c = cfg.lambda_s, cfg.lambda_c
     input_hashes = provenance.get("input_hashes")
+    # Toolmarks keep the spectral orientation (see verity.compare). Bullets follow the
+    # config, and the search gives all lands of a bullet one consensus lean.
+    spectral = domain == "toolmark" or cfg.orientation == "spectral"
+    orient = "fft-power-spectrum" if spectral else "striae-lean-search"
+    oriented = "FFT-oriented" if spectral else "lean-search oriented"
     signature_step = (
         {
             "step": "signature",
@@ -57,10 +65,10 @@ def _steps(
                 "lambda_s": lambda_s,
                 "lambda_c": lambda_c,
                 "form_degree": 2,
-                "orient": "fft-power-spectrum",
+                "orient": orient,
                 "keep": 0.5,
             },
-            "produces": "1-D across-striae signature (FFT-oriented, groove-cropped)",
+            "produces": f"1-D across-striae signature ({oriented}, groove-cropped)",
         }
         if striated
         else {

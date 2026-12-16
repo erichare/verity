@@ -39,7 +39,7 @@ from pathlib import Path
 
 import numpy as np
 
-from verity import land_trace
+from verity import bullet_traces
 from verity.areal import areal_signature
 from verity.cmr import (
     areal_votes,
@@ -49,6 +49,7 @@ from verity.cmr import (
     striated_votes,
 )
 from verity.compare import (
+    _bullet_fields,
     _land_fields,
     _to_preview,
     compare_bullets_with_previews,
@@ -358,12 +359,14 @@ def _bullet_comp(
 
     ia = int(rep["provenance"]["best_land_a"])
     ib = int(rep["provenance"]["best_land_b"])
-    trace_a = land_trace(sa[ia], lambda_s=_CFG.lambda_s, lambda_c=_CFG.lambda_c)
-    trace_b = land_trace(sb[ib], lambda_s=_CFG.lambda_s, lambda_c=_CFG.lambda_c)
+    # Every land of a bullet shares its consensus lean, as in compare_bullets.
+    kw = {"lambda_s": _CFG.lambda_s, "lambda_c": _CFG.lambda_c, "orientation": _CFG.orientation}
+    trace_a = bullet_traces(sa, **kw)[ia]
+    trace_b = bullet_traces(sb, **kw)[ib]
     sig_a, sig_b = trace_a.signature, trace_b.signature
 
-    fields_a = [_land_fields(s, _CFG)[0] for s in sa]
-    fields_b = [_land_fields(s, _CFG)[0] for s in sb]
+    fields_a = [f[0] for f in _bullet_fields(sa, _CFG)]
+    fields_b = [f[0] for f in _bullet_fields(sb, _CFG)]
     cmp = bullet_comparison(fields_a, fields_b)
     stages = {
         "raw": {"a": _trace_stages(trace_a), "b": _trace_stages(trace_b)},

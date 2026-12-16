@@ -1,4 +1,4 @@
-"""Tests for the opt-in striae lean search in verity.region."""
+"""Tests for the striae lean search in verity.region, the default orientation."""
 
 from __future__ import annotations
 
@@ -6,8 +6,9 @@ import numpy as np
 import pytest
 from scipy.ndimage import gaussian_filter1d
 
-from verity import Surface, bullet_signatures, striation_signature
-from verity.compare import compare_bullets
+from verity import Surface, bullet_signatures, bullet_traces, land_trace, striation_signature
+from verity.compare import compare_bullets, comparison_score
+from verity.decision import DEFAULT_SCORER_CONFIG, ScorerConfig
 from verity.region import (
     bullet_orientation,
     extract_region,
@@ -94,19 +95,41 @@ def test_bullet_signatures_share_one_lean():
         assert _corr(sig, profile[lo : lo + len(sig)]) > 0.97
 
 
-def test_default_orientation_is_unchanged():
+def test_default_orientation_is_the_search():
+    assert DEFAULT_SCORER_CONFIG.orientation == "search"
     z, _ = _leaning(200, 180, 4.0)
     w = np.ones_like(z)
     default = extract_region(z, w)
-    spectral = extract_region(z, w, orientation="spectral")
-    for a, b in zip(default[:3], spectral[:3], strict=True):
+    searched = extract_region(z, w, orientation="search")
+    for a, b in zip(default[:3], searched[:3], strict=True):
         np.testing.assert_array_equal(a, b)
-    assert default[3:] == spectral[3:]
+    assert default[3:] == searched[3:]
     s = Surface(heights=z, dx=1e-6, dy=1e-6)
     np.testing.assert_array_equal(
-        striation_signature(s), striation_signature(s, orientation="spectral")
+        striation_signature(s), striation_signature(s, orientation="search")
     )
-    assert [x.tolist() for x in bullet_signatures([s, s])] == [striation_signature(s).tolist()] * 2
+    consensus = bullet_signatures([s, s], orientation="search")
+    assert [x.tolist() for x in bullet_signatures([s, s])] == [x.tolist() for x in consensus]
+
+
+def test_spectral_orientation_is_still_available():
+    z, _ = _leaning(200, 180, 4.0)
+    s = Surface(heights=z, dx=1e-6, dy=1e-6)
+    spectral = striation_signature(s, orientation="spectral")
+    per_land = bullet_signatures([s, s], orientation="spectral")
+    assert [x.tolist() for x in per_land] == [spectral.tolist()] * 2
+
+
+def test_traces_match_the_signatures_they_report():
+    lands = [_leaning(240, 220, 6.0 + d, seed=i)[0] for i, d in enumerate([-0.4, 0.0, 0.5])]
+    bullet = [Surface(heights=z, dx=1e-6, dy=1e-6) for z in lands]
+    traces = bullet_traces(bullet)
+    for trace, sig in zip(traces, bullet_signatures(bullet), strict=True):
+        np.testing.assert_array_equal(trace.signature, sig)
+    assert len({t.tilt_deg for t in traces}) == 1  # one consensus lean for the bullet
+    assert abs(traces[0].striae_angle_deg - (90.0 - traces[0].tilt_deg)) < 1e-12
+    single = land_trace(bullet[0])
+    np.testing.assert_array_equal(single.signature, striation_signature(bullet[0]))
 
 
 def test_bad_orientation_arguments_raise():
@@ -115,14 +138,14 @@ def test_bad_orientation_arguments_raise():
     with pytest.raises(ValueError):
         extract_region(z, w, orientation="sideways")
     with pytest.raises(ValueError):
-        extract_region(z, w, lean=3.0)
+        extract_region(z, w, orientation="spectral", lean=3.0)
     with pytest.raises(ValueError):
         striae_lean(z, w, axis=2)
     with pytest.raises(ValueError):
         bullet_orientation([])
 
 
-def test_compare_bullets_records_a_non_default_orientation():
+def test_compare_bullets_follows_and_records_the_config_orientation():
     lands = [_leaning(240, 220, 6.0, seed=i)[0] for i in range(3)]
     bullet = [Surface(heights=z, dx=1e-6, dy=1e-6) for z in lands]
     ref = dict(
@@ -130,7 +153,16 @@ def test_compare_bullets_records_a_non_default_orientation():
         reference_labels=np.r_[np.ones(20), np.zeros(60)],
         reference_name="synthetic",
     )
-    searched = compare_bullets(bullet, bullet, orientation="search", **ref)
     default = compare_bullets(bullet, bullet, **ref)
-    assert searched.provenance["orientation"] == "search"
-    assert "orientation" not in default.provenance
+    spectral = compare_bullets(bullet, bullet, config=ScorerConfig(orientation="spectral"), **ref)
+    assert default.provenance["orientation"] == "search"
+    assert spectral.provenance["orientation"] == "spectral"
+
+
+def test_toolmark_scoring_ignores_the_orientation():
+    z_a, _ = _leaning(200, 260, 5.0, seed=1)
+    z_b, _ = _leaning(200, 260, 5.0, seed=1, noise=0.08)
+    a, b = (Surface(heights=z, dx=1e-6, dy=1e-6) for z in (z_a, z_b))
+    spectral = ScorerConfig(orientation="spectral")
+    searched = comparison_score(a, b, domain="toolmark")
+    assert searched == comparison_score(a, b, domain="toolmark", config=spectral)

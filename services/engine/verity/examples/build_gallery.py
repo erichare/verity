@@ -35,6 +35,7 @@ from verity.cmr import (
 )
 from verity.compare import (
     _areal_sigs,
+    _bullet_fields,
     _land_fields,
     _to_preview,
     compare_bullets_with_previews,
@@ -340,8 +341,9 @@ def build_bullets() -> tuple[list[dict], list[dict]]:
         )
         rep = report.to_dict()
         ia, ib = int(rep["provenance"]["best_land_a"]), int(rep["provenance"]["best_land_b"])
-        sig_a = _land_fields(sa[ia], _CFG)[0]
-        sig_b = _land_fields(sb[ib], _CFG)[0]
+        # Every land of a bullet shares its consensus lean, as in compare_bullets.
+        sig_a = _bullet_fields(sa, _CFG)[ia][0]
+        sig_b = _bullet_fields(sb, _CFG)[ib][0]
         comps.append(
             _comp(
                 _bullet_id(ka), _bullet_id(kb), rel, rep, scores, labels, rep["score"],

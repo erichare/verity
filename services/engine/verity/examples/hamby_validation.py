@@ -26,13 +26,10 @@ from verity import cllr_min, roc_auc
 from verity.aggregate import bullet_comparison
 from verity.decision.validation import barrel_disjoint_folds
 from verity.examples.hamby_km_knm import (
-    LAMBDA_C,
-    LAMBDA_S,
-    ORIENT,
     _catalog_dir,
+    bullet_land_signatures,
     read_surface,
 )
-from verity.signature import striation_signature
 
 # The original Phase-2a anchor dataset — the default for ``evaluate()`` so the
 # data-gated regression test keeps its Hamby-252 meaning.
@@ -54,18 +51,13 @@ def load_study_bullets(session, store, study) -> list[tuple[int, str, list[np.nd
             lands = session.exec(
                 select(m.Land).where(m.Land.bullet_id == bullet.id).order_by(m.Land.position)
             ).all()
-            sigs = []
+            surfaces = []
             for land in lands:
                 scan = session.exec(select(m.Scan).where(m.Scan.land_id == land.id)).first()
                 if scan is not None:
-                    surface = read_surface(store.get(scan.content_hash))
-                    sigs.append(
-                        striation_signature(
-                            surface, lambda_s=LAMBDA_S, lambda_c=LAMBDA_C, orient=ORIENT
-                        )
-                    )
-            if sigs:
-                out.append((firearm.id, bullet.external_id, sigs))
+                    surfaces.append(read_surface(store.get(scan.content_hash)))
+            if surfaces:
+                out.append((firearm.id, bullet.external_id, bullet_land_signatures(surfaces)))
     return out
 
 

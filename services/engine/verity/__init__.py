@@ -30,7 +30,7 @@ from .preprocess import gaussian_lowpass, isolate_roughness, remove_form, sa, sq
 from .registration import Registration, align_1d, register
 from .signature import bullet_signatures, striation_signature
 from .surface import Surface
-from .trace import LandTrace, land_trace
+from .trace import LandTrace, bullet_traces, land_trace
 
 __version__ = "0.1.0"
 
@@ -52,6 +52,7 @@ __all__ = [
     "BulletComparison",
     "land_ccf_matrix",
     "land_trace",
+    "bullet_traces",
     "LandTrace",
     "ScoreLRModel",
     "BootstrapCalibration",

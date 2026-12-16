@@ -11,6 +11,8 @@ the bounded calibration and scope it.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 
 from .aggregate import bullet_comparison
@@ -25,7 +27,7 @@ from .cmr import (
 from .decision.scorer import BulletScorer, ContrastScorer
 from .decision.scorer_config import DEFAULT_SCORER_CONFIG, ScorerConfig
 from .preprocess import isolate_roughness, remove_form
-from .region import DEFAULT_KEEP, DEFAULT_ORIENTATION, bullet_orientation, extract_region
+from .region import DEFAULT_KEEP, bullet_orientation, extract_region
 from .registration.align import align_1d
 from .report import ComparisonReport, build_comparison_report
 from .signature import striation_signature
@@ -40,6 +42,10 @@ from .surface import Surface
 # "toolmark" = one striated toolmark surface per mark, scored with the deployed CMR-1D
 # consensus count — the same statistic the bundled tmaRks reference was built with.
 DOMAINS = ("striated", "impressed", "toolmark")
+# Toolmarks keep the spectral orientation whatever the config says. The tmaRks reference
+# is built from 1-D profiles that never pass through it, so nothing yet validates the
+# search on 2-D toolmark scans.
+_TOOLMARK_ORIENTATION = "spectral"
 
 
 def _areal_sigs(
@@ -48,7 +54,9 @@ def _areal_sigs(
     """Areal signatures for an impressed pair. The default config keeps
     :func:`areal_signature`'s own roughness band (which differs from the striated band, so
     the deployed impressed score is unchanged); an explicit override applies its cutoffs."""
-    if cfg.config_hash == DEFAULT_SCORER_CONFIG.config_hash:
+    # Orientation never reaches the impressed path, so it does not count as an override.
+    same = replace(cfg, orientation=DEFAULT_SCORER_CONFIG.orientation)
+    if same.config_hash == DEFAULT_SCORER_CONFIG.config_hash:
         return areal_signature(surface_a), areal_signature(surface_b)
     return (
         areal_signature(surface_a, lambda_s=cfg.lambda_s, lambda_c=cfg.lambda_c),
@@ -56,9 +64,15 @@ def _areal_sigs(
     )
 
 
+def _signature(surface: Surface, cfg: ScorerConfig, orientation: str) -> np.ndarray:
+    return striation_signature(
+        surface, lambda_s=cfg.lambda_s, lambda_c=cfg.lambda_c, orientation=orientation
+    )
+
+
 def _striated_score(surface_a: Surface, surface_b: Surface, cfg: ScorerConfig) -> float:
-    sig_a = striation_signature(surface_a, lambda_s=cfg.lambda_s, lambda_c=cfg.lambda_c)
-    sig_b = striation_signature(surface_b, lambda_s=cfg.lambda_s, lambda_c=cfg.lambda_c)
+    sig_a = _signature(surface_a, cfg, cfg.orientation)
+    sig_b = _signature(surface_b, cfg, cfg.orientation)
     return float(align_1d(sig_a, sig_b)[1])
 
 
@@ -84,17 +98,21 @@ def _land_fields(surface: Surface, cfg: ScorerConfig, **orient) -> tuple[np.ndar
     """A land's ``(signature, oriented striae band)``. Mirrors
     :func:`striation_signature` exactly (so the score is unchanged) but also returns
     the 2-D oriented+cropped striae field to render the matched striae on. ``orient``
-    passes ``orientation``, ``axis`` and ``lean`` through to :func:`extract_region`."""
+    passes ``orientation``, ``axis`` and ``lean`` through to :func:`extract_region`.
+    The orientation defaults to the config's."""
     z, w = _bandpassed(surface, cfg)
+    orient.setdefault("orientation", cfg.orientation)
     zr, _wr, prof, (lo, hi), _tilt = extract_region(z, w, keep=DEFAULT_KEEP, **orient)
     return prof[lo:hi], zr[:, lo:hi]
 
 
 def _bullet_fields(
-    surfaces: list[Surface], cfg: ScorerConfig, orientation: str
+    surfaces: list[Surface], cfg: ScorerConfig
 ) -> list[tuple[np.ndarray, np.ndarray]]:
-    """:func:`_land_fields` for every land of a bullet. The default orients each land
-    on its own. ``orientation="search"`` gives all of them one consensus lean."""
+    """:func:`_land_fields` for every land of a bullet. Under the default
+    ``orientation="search"`` all of them share one consensus lean. The spectral
+    orientation handles each land on its own."""
+    orientation = cfg.orientation
     if orientation != "search":
         return [_land_fields(s, cfg, orientation=orientation) for s in surfaces]
     axis, lean = bullet_orientation([_bandpassed(s, cfg) for s in surfaces], keep=DEFAULT_KEEP)
@@ -116,8 +134,8 @@ def comparison_score(
     if domain == "striated":
         return _striated_score(surface_a, surface_b, cfg), "ccf"
     if domain == "toolmark":
-        sig_a = striation_signature(surface_a, lambda_s=cfg.lambda_s, lambda_c=cfg.lambda_c)
-        sig_b = striation_signature(surface_b, lambda_s=cfg.lambda_s, lambda_c=cfg.lambda_c)
+        sig_a = _signature(surface_a, cfg, _TOOLMARK_ORIENTATION)
+        sig_b = _signature(surface_b, cfg, _TOOLMARK_ORIENTATION)
         score = cmr_score_1d(sig_a, sig_b, corr_thresh=cfg.cmr_1d_corr, lag_tol=cfg.cmr_1d_lag)
         return float(score), "cmr-1d"
     raise ValueError(f"domain must be one of {DOMAINS}, got {domain!r}")
@@ -157,8 +175,9 @@ def compare_with_previews(
         attribution_b = regions_from_members(members, sig_b.shape, shift=True)
         previews = {"a": _to_preview(sig_a, preview_size), "b": _to_preview(sig_b, preview_size)}
     elif domain in ("striated", "toolmark"):
-        sig_a, band_a = _land_fields(surface_a, cfg)
-        sig_b, band_b = _land_fields(surface_b, cfg)
+        orientation = _TOOLMARK_ORIENTATION if domain == "toolmark" else cfg.orientation
+        sig_a, band_a = _land_fields(surface_a, cfg, orientation=orientation)
+        sig_b, band_b = _land_fields(surface_b, cfg, orientation=orientation)
         attribution, attribution_b = cmr_regions_1d_pair(
             sig_a, sig_b, corr_thresh=cfg.cmr_1d_corr, lag_tol=cfg.cmr_1d_lag
         )
@@ -226,7 +245,6 @@ def compare_bullets_with_previews(
     scorer: BulletScorer | None = None,
     cluster_ids: np.ndarray | None = None,
     config: ScorerConfig | None = None,
-    orientation: str = DEFAULT_ORIENTATION,
 ) -> tuple[ComparisonReport, dict]:
     """Compare two *bullets* (each a set of land scans) → ``(report, previews)``.
 
@@ -240,15 +258,13 @@ def compare_bullets_with_previews(
     land of each bullet is rendered, and the **consecutive matching striae** (windows
     agreeing on the common lag) are returned as overlay bands.
 
-    ``orientation="search"`` is opt-in. It orients each bullet's lands with one
-    consensus striae lean (:func:`verity.region.bullet_orientation`) instead of the
-    spectral angle. The bundled references were all scored with the spectral angle,
-    so calibrate a search score only against a reference scored the same way. The
-    report's provenance records the orientation when it is not the default."""
+    The config's ``orientation`` decides how the lands are straightened. The default
+    ``"search"`` gives each bullet's lands one consensus striae lean
+    (:func:`verity.region.bullet_orientation`). The report's provenance records it."""
     scorer = scorer or ContrastScorer()
     cfg = config or DEFAULT_SCORER_CONFIG
-    fields_a = _bullet_fields(surfaces_a, cfg, orientation)
-    fields_b = _bullet_fields(surfaces_b, cfg, orientation)
+    fields_a = _bullet_fields(surfaces_a, cfg)
+    fields_b = _bullet_fields(surfaces_b, cfg)
     sigs_a = [f[0] for f in fields_a]
     sigs_b = [f[0] for f in fields_b]
 
@@ -289,7 +305,7 @@ def compare_bullets_with_previews(
             "domain": "striated",
             "n_lands_a": len(sigs_a),
             "n_lands_b": len(sigs_b),
-            **({} if orientation == DEFAULT_ORIENTATION else {"orientation": orientation}),
+            "orientation": cfg.orientation,
             **best,
             **(provenance or {}),
         },
@@ -308,7 +324,6 @@ def compare_bullets(
     provenance: dict | None = None,
     cluster_ids: np.ndarray | None = None,
     config: ScorerConfig | None = None,
-    orientation: str = DEFAULT_ORIENTATION,
 ) -> ComparisonReport:
     """:func:`compare_bullets_with_previews` without the previews."""
     report, _ = compare_bullets_with_previews(
@@ -320,6 +335,5 @@ def compare_bullets(
         provenance=provenance,
         cluster_ids=cluster_ids,
         config=config,
-        orientation=orientation,
     )
     return report

@@ -12,13 +12,14 @@ from __future__ import annotations
 
 import numpy as np
 
-from verity import land_trace
+from verity import bullet_traces
 from verity.aggregate import bullet_comparison
 from verity.decision import DEFAULT_SCORER_CONFIG, ScoreLRModel, eer, roc_auc, tippett
 from verity.surface import Surface
 from verity.trace import LandTrace
 
 _LAMBDA_S, _LAMBDA_C = DEFAULT_SCORER_CONFIG.lambda_s, DEFAULT_SCORER_CONFIG.lambda_c
+_ORIENTATION = DEFAULT_SCORER_CONFIG.orientation
 # "recipe" is the reproducible methods-as-JSON + content handle (see recipe.py); it is
 # assembled in main.py rather than here, but shares the include selector.
 VALID_INCLUDES = frozenset({"calibration", "features", "perland", "trace", "recipe"})
@@ -146,8 +147,10 @@ def striated_bullet_intermediates(
     best-matching land of each bullet (``trace``)."""
     if not (include & {"features", "perland", "trace"}):
         return {}
-    traces_a = [land_trace(s, lambda_s=_LAMBDA_S, lambda_c=_LAMBDA_C) for s in surfaces_a]
-    traces_b = [land_trace(s, lambda_s=_LAMBDA_S, lambda_c=_LAMBDA_C) for s in surfaces_b]
+    # Oriented the way compare_bullets orients them, so the signatures match the score.
+    kw = {"lambda_s": _LAMBDA_S, "lambda_c": _LAMBDA_C, "orientation": _ORIENTATION}
+    traces_a = bullet_traces(surfaces_a, **kw)
+    traces_b = bullet_traces(surfaces_b, **kw)
     sigs_a = [t.signature for t in traces_a]
     sigs_b = [t.signature for t in traces_b]
     cmp = bullet_comparison(sigs_a, sigs_b)

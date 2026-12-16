@@ -26,8 +26,8 @@ import numpy as np
 
 from verity import Surface
 from verity.aggregate import bullet_comparison
-from verity.compare import _land_fields
-from verity.decision import ContrastScorer
+from verity.compare import _bullet_fields
+from verity.decision import DEFAULT_SCORER_CONFIG, ContrastScorer
 
 from ._reference_io import write_reference
 
@@ -61,9 +61,10 @@ def _read_surface(data: bytes) -> Surface:
         Path(path).unlink(missing_ok=True)
 
 
-def _bullet_signature(surface: Surface) -> np.ndarray:
-    """A land's signature via the exact deployed path (so scores match the live API)."""
-    return _land_fields(surface)[0]
+def _bullet_signatures(surfaces: list[Surface]) -> list[np.ndarray]:
+    """A bullet's land signatures via the exact deployed path, one consensus striae lean
+    for the whole bullet under the default orientation, so scores match the live API."""
+    return [f[0] for f in _bullet_fields(surfaces, DEFAULT_SCORER_CONFIG)]
 
 
 def _load_bullets() -> dict[str, list[tuple[str, list[np.ndarray]]]]:
@@ -91,14 +92,14 @@ def _load_bullets() -> dict[str, list[tuple[str, list[np.ndarray]]]]:
                     lands = session.exec(
                         select(m.Land).where(m.Land.bullet_id == bl.id).order_by(m.Land.position)
                     ).all()
-                    sigs: list[np.ndarray] = []
+                    surfaces: list[Surface] = []
                     for land in lands:
                         scan = session.exec(select(m.Scan).where(m.Scan.land_id == land.id)).first()
                         if scan is None:
                             continue
-                        sigs.append(_bullet_signature(_read_surface(store.get(scan.content_hash))))
-                    if sigs:
-                        rows.append((bl.external_id, sigs))
+                        surfaces.append(_read_surface(store.get(scan.content_hash)))
+                    if surfaces:
+                        rows.append((bl.external_id, _bullet_signatures(surfaces)))
                 if rows:
                     by_barrel.setdefault(source_id, []).extend(rows)
             print(f"  loaded {study.title[:34]:36s} ({_tag})")

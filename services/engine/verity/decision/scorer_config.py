@@ -16,6 +16,12 @@ import os
 import warnings
 from dataclasses import asdict, dataclass
 
+from ..region import DEFAULT_ORIENTATION, ORIENTATIONS
+
+# Configs from before the orientation field scored bullet lands with the spectral step.
+# Their hash leaves the field out, so it still matches the references built under them.
+_LEGACY_ORIENTATION = "spectral"
+
 
 @dataclass(frozen=True)
 class ScorerConfig:
@@ -32,6 +38,14 @@ class ScorerConfig:
     cmr_1d_lag: float = 10.0
     # Bullet scorer identity — the calibration reference must be scored the same way.
     name: str = "bullet-contrast"
+    # How bullet lands are straightened before the collapse to a profile. "search" finds
+    # the striae lean directly, "spectral" is the original FFT angle (see verity.region).
+    # Toolmark and impressed scoring do not use it.
+    orientation: str = DEFAULT_ORIENTATION
+
+    def __post_init__(self) -> None:
+        if self.orientation not in ORIENTATIONS:
+            raise ValueError(f"orientation must be one of {ORIENTATIONS}, got {self.orientation!r}")
 
     def to_dict(self) -> dict:
         d = asdict(self)
@@ -67,8 +81,13 @@ class ScorerConfig:
 
     @property
     def config_hash(self) -> str:
-        """A stable content hash (sha256 of canonical JSON) identifying this config."""
-        payload = json.dumps(self.to_dict(), sort_keys=True, separators=(",", ":"))
+        """A stable content hash (sha256 of canonical JSON) identifying this config.
+        ``orientation="spectral"`` is left out of the payload, so a config that differs
+        from a pre-orientation one only by that field keeps its old hash."""
+        d = self.to_dict()
+        if d["orientation"] == _LEGACY_ORIENTATION:
+            del d["orientation"]
+        payload = json.dumps(d, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 

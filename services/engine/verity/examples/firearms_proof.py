@@ -22,15 +22,12 @@ import numpy as np
 
 from verity import roc_auc
 from verity.examples.hamby_km_knm import (
-    LAMBDA_C,
-    LAMBDA_S,
-    ORIENT,
     _catalog_dir,
+    bullet_land_signatures,
     bullet_score,
     read_surface,
 )
 from verity.examples.hamby_validation import barrel_disjoint_folds
-from verity.signature import striation_signature
 
 # The strong, meaningfully-baselined bullet datasets (tall scans).
 STUDIES = [
@@ -47,22 +44,15 @@ def load_bullets(session, store, study):
     out = []
     for firearm in session.exec(select(m.Firearm).where(m.Firearm.study_id == study.id)).all():
         for bullet in session.exec(select(m.Bullet).where(m.Bullet.firearm_id == firearm.id)).all():
-            sigs = []
+            surfaces = []
             for land in session.exec(
                 select(m.Land).where(m.Land.bullet_id == bullet.id).order_by(m.Land.position)
             ).all():
                 scan = session.exec(select(m.Scan).where(m.Scan.land_id == land.id)).first()
                 if scan is not None:
-                    sigs.append(
-                        striation_signature(
-                            read_surface(store.get(scan.content_hash)),
-                            lambda_s=LAMBDA_S,
-                            lambda_c=LAMBDA_C,
-                            orient=ORIENT,
-                        )
-                    )
-            if sigs:
-                out.append((firearm.id, bullet.id, sigs))
+                    surfaces.append(read_surface(store.get(scan.content_hash)))
+            if surfaces:
+                out.append((firearm.id, bullet.id, bullet_land_signatures(surfaces)))
     return out
 
 
