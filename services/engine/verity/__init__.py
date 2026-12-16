@@ -28,7 +28,7 @@ from .decision import (
 from .orientation import dominant_orientation
 from .preprocess import gaussian_lowpass, isolate_roughness, remove_form, sa, sq
 from .registration import Registration, align_1d, register
-from .signature import striation_signature
+from .signature import bullet_signatures, striation_signature
 from .surface import Surface
 from .trace import LandTrace, land_trace
 
@@ -42,6 +42,7 @@ __all__ = [
     "sa",
     "sq",
     "dominant_orientation",
+    "bullet_signatures",
     "striation_signature",
     "register",
     "Registration",
