@@ -25,7 +25,7 @@ from .cmr import (
 from .decision.scorer import BulletScorer, ContrastScorer
 from .decision.scorer_config import DEFAULT_SCORER_CONFIG, ScorerConfig
 from .preprocess import isolate_roughness, remove_form
-from .region import DEFAULT_KEEP, extract_region
+from .region import DEFAULT_KEEP, DEFAULT_ORIENTATION, bullet_orientation, extract_region
 from .registration.align import align_1d
 from .report import ComparisonReport, build_comparison_report
 from .signature import striation_signature
@@ -73,16 +73,32 @@ def _to_preview(sig: np.ndarray, size: int) -> list[list[float]]:
     return np.nan_to_num(small).round(4).tolist()
 
 
-def _land_fields(surface: Surface, cfg: ScorerConfig) -> tuple[np.ndarray, np.ndarray]:
-    """A land's ``(signature, oriented striae band)``. Mirrors
-    :func:`striation_signature` exactly (so the score is unchanged) but also returns
-    the 2-D oriented+cropped striae field to render the matched striae on."""
+def _bandpassed(surface: Surface, cfg: ScorerConfig) -> tuple[np.ndarray, np.ndarray]:
     s = remove_form(surface, degree=2)
     s = isolate_roughness(s, cfg.lambda_s, cfg.lambda_c)
     z = s.heights
-    w = (~np.isnan(z)).astype(np.float64)
-    zr, _wr, prof, (lo, hi), _tilt = extract_region(z, w, keep=DEFAULT_KEEP)
+    return z, (~np.isnan(z)).astype(np.float64)
+
+
+def _land_fields(surface: Surface, cfg: ScorerConfig, **orient) -> tuple[np.ndarray, np.ndarray]:
+    """A land's ``(signature, oriented striae band)``. Mirrors
+    :func:`striation_signature` exactly (so the score is unchanged) but also returns
+    the 2-D oriented+cropped striae field to render the matched striae on. ``orient``
+    passes ``orientation``, ``axis`` and ``lean`` through to :func:`extract_region`."""
+    z, w = _bandpassed(surface, cfg)
+    zr, _wr, prof, (lo, hi), _tilt = extract_region(z, w, keep=DEFAULT_KEEP, **orient)
     return prof[lo:hi], zr[:, lo:hi]
+
+
+def _bullet_fields(
+    surfaces: list[Surface], cfg: ScorerConfig, orientation: str
+) -> list[tuple[np.ndarray, np.ndarray]]:
+    """:func:`_land_fields` for every land of a bullet. The default orients each land
+    on its own. ``orientation="search"`` gives all of them one consensus lean."""
+    if orientation != "search":
+        return [_land_fields(s, cfg, orientation=orientation) for s in surfaces]
+    axis, lean = bullet_orientation([_bandpassed(s, cfg) for s in surfaces], keep=DEFAULT_KEEP)
+    return [_land_fields(s, cfg, orientation="search", axis=axis, lean=lean) for s in surfaces]
 
 
 def comparison_score(
@@ -210,6 +226,7 @@ def compare_bullets_with_previews(
     scorer: BulletScorer | None = None,
     cluster_ids: np.ndarray | None = None,
     config: ScorerConfig | None = None,
+    orientation: str = DEFAULT_ORIENTATION,
 ) -> tuple[ComparisonReport, dict]:
     """Compare two *bullets* (each a set of land scans) → ``(report, previews)``.
 
@@ -221,11 +238,17 @@ def compare_bullets_with_previews(
     (``verity-margin``). The scorer is pluggable, but a deployment must calibrate
     against a reference scored the same way. For attribution, the strongest-matching
     land of each bullet is rendered, and the **consecutive matching striae** (windows
-    agreeing on the common lag) are returned as overlay bands."""
+    agreeing on the common lag) are returned as overlay bands.
+
+    ``orientation="search"`` is opt-in. It orients each bullet's lands with one
+    consensus striae lean (:func:`verity.region.bullet_orientation`) instead of the
+    spectral angle. The bundled references were all scored with the spectral angle,
+    so calibrate a search score only against a reference scored the same way. The
+    report's provenance records the orientation when it is not the default."""
     scorer = scorer or ContrastScorer()
     cfg = config or DEFAULT_SCORER_CONFIG
-    fields_a = [_land_fields(s, cfg) for s in surfaces_a]
-    fields_b = [_land_fields(s, cfg) for s in surfaces_b]
+    fields_a = _bullet_fields(surfaces_a, cfg, orientation)
+    fields_b = _bullet_fields(surfaces_b, cfg, orientation)
     sigs_a = [f[0] for f in fields_a]
     sigs_b = [f[0] for f in fields_b]
 
@@ -266,6 +289,7 @@ def compare_bullets_with_previews(
             "domain": "striated",
             "n_lands_a": len(sigs_a),
             "n_lands_b": len(sigs_b),
+            **({} if orientation == DEFAULT_ORIENTATION else {"orientation": orientation}),
             **best,
             **(provenance or {}),
         },
@@ -284,6 +308,7 @@ def compare_bullets(
     provenance: dict | None = None,
     cluster_ids: np.ndarray | None = None,
     config: ScorerConfig | None = None,
+    orientation: str = DEFAULT_ORIENTATION,
 ) -> ComparisonReport:
     """:func:`compare_bullets_with_previews` without the previews."""
     report, _ = compare_bullets_with_previews(
@@ -295,5 +320,6 @@ def compare_bullets(
         provenance=provenance,
         cluster_ids=cluster_ids,
         config=config,
+        orientation=orientation,
     )
     return report

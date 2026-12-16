@@ -17,14 +17,37 @@ module isolates that band:
 Replacing the structure-tensor orientation with this on the real data took the
 barrel-disjoint ``Cllr`` from 0.60 to 0.11 on Hamby-252 and recovered the
 wide-scan studies (Phoenix/Hamby-173) from chance to AUC ~0.96.
+
+That spectral path is the default, and every bundled reference and published number
+was built with it. It does not straighten striae that lean off the array axis, though.
+:func:`oriented_field` rotates by ``90 - striae_angle`` but ``scipy.ndimage.rotate``
+turns the other way in row and column coordinates, so a lean is doubled rather than
+removed. :func:`striae_angle` also takes its moments in FFT index units, which scales
+the tangent of the lean it reads by the field's length along the striae over its width
+across them. On a synthetic 1500 by 1300 land an 8 degree lean ends up 17.2 degrees
+off vertical. Lands that are short along the striae still separate under this error.
+Lands that are long along them lose most of their signal.
+
+``orientation="search"`` is the opt-in alternative. It keeps the spectral estimate
+only to pick the axis the striae run along (:func:`striae_axis`), finds their lean
+from that axis directly (:func:`striae_lean`), and collapses with a shear about the
+middle row instead of a rotation, so the profile stays on the scan's own column grid
+and nothing is cropped. :func:`bullet_orientation` gives every land of a bullet one
+consensus lean. Switching the default needs the references and published numbers
+rebuilt with it first.
 """
 
 from __future__ import annotations
 
 import numpy as np
-from scipy.ndimage import rotate
+from scipy.ndimage import affine_transform, rotate
 
 DEFAULT_KEEP = 0.5
+ORIENTATIONS = ("spectral", "search")
+DEFAULT_ORIENTATION = "spectral"
+MAX_LEAN = 15.0  # degrees either side of the striae axis that the lean search covers
+_COARSE_STEP = 0.25
+_FINE_STEP = 0.05
 
 
 def striae_angle(z: np.ndarray, w: np.ndarray) -> float:
@@ -73,18 +96,142 @@ def oriented_field(z: np.ndarray, w: np.ndarray):
     return zr, wr, tilt
 
 
-def extract_region(z: np.ndarray, w: np.ndarray, *, keep: float = DEFAULT_KEEP):
+def _keep_band(n: int, keep: float) -> tuple[int, int]:
+    """Column range of the inner ``keep`` fraction of an ``n``-sample profile."""
+    m = int((1.0 - keep) / 2.0 * n)
+    return (m, n - m) if n - 2 * m > 10 else (0, n)
+
+
+def striae_axis(z: np.ndarray, w: np.ndarray) -> int:
+    """The array axis the striae run closer to, 0 (down the rows) or 1 (along them).
+    Read from :func:`striae_angle`, whose axis is reliable even where its angle is not."""
+    a = striae_angle(z, w) % 180.0
+    return 0 if 45.0 <= a < 135.0 else 1
+
+
+def _shear(field: np.ndarray, lean: float, cols: tuple[int, int] | None = None) -> np.ndarray:
+    """Shear so that lines leaning ``lean`` degrees off axis 0 stand vertical. Output
+    ``(y, x)`` samples input ``(y, x + tan(lean) * (y - yc))`` about the middle row
+    ``yc``, so a positive lean drifts toward higher columns down the rows. ``cols``
+    limits the output to that column range."""
+    ny, nx = field.shape
+    t = float(np.tan(np.radians(lean)))
+    lo, hi = cols if cols is not None else (0, nx)
+    return affine_transform(
+        field,
+        np.array([[1.0, 0.0], [t, 1.0]]),
+        offset=(0.0, lo - t * (ny - 1) / 2.0),
+        output_shape=(ny, hi - lo),
+        order=1,
+        cval=0.0,
+    )
+
+
+def striae_lean(
+    z: np.ndarray,
+    w: np.ndarray,
+    *,
+    axis: int = 0,
+    keep: float = DEFAULT_KEEP,
+    max_lean: float = MAX_LEAN,
+) -> tuple[float, float]:
+    """Lean of the striae off ``axis`` in degrees, found by direct search, and its
+    coherence.
+
+    The field is sheared at every lean from ``-max_lean`` to ``max_lean`` in 0.25
+    degree steps, then in 0.05 degree steps around the best, and collapsed along the
+    striae each time. The lean that keeps the most variance in the inner ``keep``
+    band wins, the same band :func:`extract_region` keeps. Coherence is that variance
+    over the mean row variance in the band. It is near 1 for straight clean striae and
+    near ``1 / rows`` for noise. A lean of ``+-max_lean`` means the search hit its
+    bound. The cost is two shears of the field per candidate, about five seconds on
+    one core for a 1500 by 1300 land."""
+    if axis not in (0, 1):
+        raise ValueError(f"axis must be 0 or 1, got {axis!r}")
+    if axis == 1:
+        z, w = z.T, w.T
+    g = np.nan_to_num(z) * w
+    lo, hi = _keep_band(g.shape[1], keep)
+
+    def kept_variance(lean: float) -> float:
+        num = _shear(g, lean, (lo, hi)).sum(0)
+        den = _shear(w, lean, (lo, hi)).sum(0)
+        ok = den > 1e-9
+        return float(np.var(num[ok] / den[ok])) if ok.sum() > 1 else 0.0
+
+    coarse = np.round(np.arange(-max_lean, max_lean + 1e-9, _COARSE_STEP), 6)
+    best = coarse[int(np.argmax([kept_variance(a) for a in coarse]))]
+    fine = np.round(best + np.arange(-_COARSE_STEP, _COARSE_STEP + 1e-9, _FINE_STEP), 6)
+    fine = fine[np.abs(fine) <= max_lean + 1e-9]
+    kept = [kept_variance(a) for a in fine]
+    k = int(np.argmax(kept))
+
+    rows = np.where(w[:, lo:hi] > 0, g[:, lo:hi], np.nan)
+    rows = rows[np.isfinite(rows).sum(1) > 1]
+    row_var = float(np.nanvar(rows, axis=1).mean()) if len(rows) else 0.0
+    coherence = kept[k] / row_var if row_var > 0 else 0.0
+    return float(fine[k]), float(coherence)
+
+
+def bullet_orientation(fields, *, keep: float = DEFAULT_KEEP) -> tuple[int, float]:
+    """One ``(axis, lean)`` for every land of a bullet, for ``orientation="search"``.
+
+    ``fields`` holds each land's ``(z, w)``. The lands of a bullet share one twist, so
+    one lean suits all of them, and the median of their own searches is steadier than
+    any single land. The axis is the one most lands run along (axis 0 on a tie) and
+    the lean is the median of the lands' searched leans off it."""
+    fields = list(fields)
+    if not fields:
+        raise ValueError("bullet_orientation needs at least one land")
+    axes = [striae_axis(z, w) for z, w in fields]
+    axis = int(2 * sum(axes) > len(axes))
+    leans = [striae_lean(z, w, axis=axis, keep=keep)[0] for z, w in fields]
+    return axis, float(np.median(leans))
+
+
+def extract_region(
+    z: np.ndarray,
+    w: np.ndarray,
+    *,
+    keep: float = DEFAULT_KEEP,
+    orientation: str = DEFAULT_ORIENTATION,
+    axis: int | None = None,
+    lean: float | None = None,
+):
     """Full Stage-0 extraction. Returns ``(zr, wr, profile, (lo, hi), tilt)`` —
     the oriented field, its validity, the across-striae profile, the kept column
-    range (grooves cropped), and the rotation applied."""
-    zr, wr, tilt = oriented_field(z, w)
+    range (grooves cropped), and the rotation applied.
+
+    With ``orientation="search"`` the field is sheared rather than rotated, after a
+    transpose when the striae run along axis 1, and ``tilt`` is the lean of the shear.
+    Pass ``axis`` and ``lean`` to skip the search, for example to give every land of a
+    bullet the consensus from :func:`bullet_orientation`."""
+    if orientation == "spectral":
+        if axis is not None or lean is not None:
+            raise ValueError("axis and lean apply only to orientation='search'")
+        zr, wr, tilt = oriented_field(z, w)
+    elif orientation == "search":
+        if axis is None:
+            axis = striae_axis(z, w)
+        if lean is None:
+            lean, _ = striae_lean(z, w, axis=axis, keep=keep)
+        if axis == 1:
+            z, w = z.T, w.T
+        zr, wr, tilt = _shear(np.nan_to_num(z), lean), _shear(w, lean), float(lean)
+    else:
+        raise ValueError(f"orientation must be one of {ORIENTATIONS}, got {orientation!r}")
     prof = _collapse(zr, wr, axis=0)
-    m = int((1.0 - keep) / 2.0 * len(prof))
-    lo, hi = (m, len(prof) - m) if len(prof) - 2 * m > 10 else (0, len(prof))
+    lo, hi = _keep_band(len(prof), keep)
     return zr, wr, prof, (lo, hi), tilt
 
 
-def region_signature(z: np.ndarray, w: np.ndarray, *, keep: float = DEFAULT_KEEP) -> np.ndarray:
+def region_signature(
+    z: np.ndarray,
+    w: np.ndarray,
+    *,
+    keep: float = DEFAULT_KEEP,
+    orientation: str = DEFAULT_ORIENTATION,
+) -> np.ndarray:
     """The groove-cropped across-striae signature (the comparison object)."""
-    _, _, prof, (lo, hi), _ = extract_region(z, w, keep=keep)
+    _, _, prof, (lo, hi), _ = extract_region(z, w, keep=keep, orientation=orientation)
     return prof[lo:hi]

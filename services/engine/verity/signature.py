@@ -12,8 +12,23 @@ from __future__ import annotations
 import numpy as np
 
 from .preprocess import isolate_roughness, remove_form
-from .region import DEFAULT_KEEP, region_signature
+from .region import (
+    DEFAULT_KEEP,
+    DEFAULT_ORIENTATION,
+    bullet_orientation,
+    extract_region,
+    region_signature,
+)
 from .surface import Surface
+
+
+def _bandpassed(
+    surface: Surface, lambda_s: float | None, lambda_c: float | None, degree: int
+) -> np.ndarray:
+    s = remove_form(surface, degree=degree)
+    if lambda_s is not None and lambda_c is not None:
+        s = isolate_roughness(s, lambda_s, lambda_c)
+    return s.heights
 
 
 def striation_signature(
@@ -24,6 +39,7 @@ def striation_signature(
     degree: int = 2,
     orient: bool = True,
     keep: float = DEFAULT_KEEP,
+    orientation: str = DEFAULT_ORIENTATION,
 ) -> np.ndarray:
     """Extract the 1-D striation signature.
 
@@ -31,15 +47,41 @@ def striation_signature(
     individualizing roughness band first. When ``orient`` is true the Stage-0
     region extraction (:func:`verity.region.region_signature`) FFT-orients the
     striae vertical, collapses along them, and crops the groove shoulders to the
-    inner ``keep`` fraction. With ``orient`` false the rows are simply averaged
-    (assumes vertical striae, no cropping). Returns a 1-D array."""
-    s = remove_form(surface, degree=degree)
-    if lambda_s is not None and lambda_c is not None:
-        s = isolate_roughness(s, lambda_s, lambda_c)
-    z = s.heights
+    inner ``keep`` fraction. ``orientation="search"`` swaps the FFT angle for the
+    direct lean search in :mod:`verity.region`. With ``orient`` false the rows are
+    simply averaged (assumes vertical striae, no cropping). Returns a 1-D array."""
+    z = _bandpassed(surface, lambda_s, lambda_c, degree)
 
     if orient:
         w = (~np.isnan(z)).astype(np.float64)
-        return region_signature(z, w, keep=keep)
+        return region_signature(z, w, keep=keep, orientation=orientation)
 
     return np.nanmean(z, axis=0)
+
+
+def bullet_signatures(
+    surfaces: list[Surface],
+    *,
+    lambda_s: float | None = None,
+    lambda_c: float | None = None,
+    degree: int = 2,
+    keep: float = DEFAULT_KEEP,
+    orientation: str = DEFAULT_ORIENTATION,
+) -> list[np.ndarray]:
+    """:func:`striation_signature` for every land of one bullet.
+
+    With the default orientation each land is oriented on its own, exactly as
+    :func:`striation_signature` does it. With ``orientation="search"`` every land
+    is sheared by one consensus lean from :func:`verity.region.bullet_orientation`."""
+    zs = [_bandpassed(s, lambda_s, lambda_c, degree) for s in surfaces]
+    fields = [(z, (~np.isnan(z)).astype(np.float64)) for z in zs]
+    if orientation != "search":
+        return [region_signature(z, w, keep=keep, orientation=orientation) for z, w in fields]
+    axis, lean = bullet_orientation(fields, keep=keep)
+    sigs = []
+    for z, w in fields:
+        _, _, prof, (lo, hi), _ = extract_region(
+            z, w, keep=keep, orientation="search", axis=axis, lean=lean
+        )
+        sigs.append(prof[lo:hi])
+    return sigs
