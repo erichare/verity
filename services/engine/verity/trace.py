@@ -19,7 +19,14 @@ from dataclasses import dataclass
 import numpy as np
 
 from .preprocess import isolate_roughness, remove_form
-from .region import DEFAULT_KEEP, extract_region
+from .region import (
+    DEFAULT_KEEP,
+    DEFAULT_ORIENTATION,
+    bullet_orientation,
+    extract_region,
+    striae_axis,
+    striae_lean,
+)
 from .surface import Surface
 
 
@@ -29,11 +36,14 @@ class LandTrace:
 
     * ``raw`` — heights as read (``dx``/``dy`` are the SI-metre pixel pitches)
     * ``bandpassed`` — after form removal + the ISO 16610 roughness band
-    * ``rotated`` / ``rotated_mask`` — striae rotated vertical (``zr``, ``wr``)
+    * ``rotated`` / ``rotated_mask`` — striae made vertical (``zr``, ``wr``). Under the
+      search orientation this is the land sheared, after a transpose if the striae ran
+      along the rows
     * ``profile_full`` — 1-D across-striae profile before the groove crop
     * ``crop`` — ``(lo, hi)`` kept column range (groove shoulders removed)
     * ``signature`` — 1-D ``profile_full[lo:hi]``; the comparison object
-    * ``tilt_deg`` — rotation applied; ``striae_angle_deg`` — detected striae run
+    * ``tilt_deg`` — rotation applied, or the searched lean under the search
+      orientation; ``striae_angle_deg`` — detected striae run
     """
 
     raw: np.ndarray
@@ -56,17 +66,30 @@ def land_trace(
     lambda_c: float | None = None,
     degree: int = 2,
     keep: float = DEFAULT_KEEP,
+    orientation: str = DEFAULT_ORIENTATION,
+    axis: int | None = None,
+    lean: float | None = None,
 ) -> LandTrace:
     """Run the production signature pipeline, keeping every intermediate.
 
     Same arguments as :func:`verity.signature.striation_signature` (the
-    ``orient=True`` path). ``signature`` is identical to that function's output."""
-    s = remove_form(surface, degree=degree)
-    if lambda_s is not None and lambda_c is not None:
-        s = isolate_roughness(s, lambda_s, lambda_c)
-    z = s.heights
-    w = (~np.isnan(z)).astype(np.float64)
-    zr, wr, prof, (lo, hi), tilt = extract_region(z, w, keep=keep)
+    ``orient=True`` path). ``signature`` is identical to that function's output.
+    Under the search orientation ``axis`` and ``lean`` fix the orientation instead of
+    detecting it, which is how :func:`bullet_traces` applies a bullet's consensus."""
+    z, w = _bandpassed(surface, lambda_s, lambda_c, degree)
+    if orientation == "search":
+        # The search reports a lean from the striae axis, so the axis is needed here too.
+        if axis is None:
+            axis = striae_axis(z, w)
+        if lean is None:
+            lean, _ = striae_lean(z, w, axis=axis, keep=keep)
+        zr, wr, prof, (lo, hi), tilt = extract_region(
+            z, w, keep=keep, orientation="search", axis=axis, lean=lean
+        )
+        angle = 90.0 - tilt if axis == 0 else tilt
+    else:
+        zr, wr, prof, (lo, hi), tilt = extract_region(z, w, keep=keep, orientation=orientation)
+        angle = 90.0 - tilt  # extract_region rotated by 90 - striae_angle
     return LandTrace(
         raw=surface.heights,
         dx=surface.dx,
@@ -78,5 +101,36 @@ def land_trace(
         crop=(lo, hi),
         signature=prof[lo:hi],
         tilt_deg=tilt,
-        striae_angle_deg=90.0 - tilt,  # extract_region rotated by 90 - striae_angle
+        striae_angle_deg=angle,
     )
+
+
+def _bandpassed(
+    surface: Surface, lambda_s: float | None, lambda_c: float | None, degree: int
+) -> tuple[np.ndarray, np.ndarray]:
+    s = remove_form(surface, degree=degree)
+    if lambda_s is not None and lambda_c is not None:
+        s = isolate_roughness(s, lambda_s, lambda_c)
+    z = s.heights
+    return z, (~np.isnan(z)).astype(np.float64)
+
+
+def bullet_traces(
+    surfaces: list[Surface],
+    *,
+    lambda_s: float | None = None,
+    lambda_c: float | None = None,
+    degree: int = 2,
+    keep: float = DEFAULT_KEEP,
+    orientation: str = DEFAULT_ORIENTATION,
+) -> list[LandTrace]:
+    """:func:`land_trace` for every land of a bullet, oriented the way
+    :func:`verity.compare_bullets` orients them. Under the search orientation all lands
+    share one consensus lean (:func:`verity.region.bullet_orientation`), so each
+    ``signature`` matches what the bullet comparison scores."""
+    kw = {"lambda_s": lambda_s, "lambda_c": lambda_c, "degree": degree, "keep": keep}
+    if orientation != "search":
+        return [land_trace(s, orientation=orientation, **kw) for s in surfaces]
+    fields = [_bandpassed(s, lambda_s, lambda_c, degree) for s in surfaces]
+    axis, lean = bullet_orientation(fields, keep=keep)
+    return [land_trace(s, orientation="search", axis=axis, lean=lean, **kw) for s in surfaces]

@@ -38,32 +38,38 @@ from verity.examples.hamby_km_knm import (
     LAMBDA_C,
     LAMBDA_S,
     ORIENT,
+    ORIENTATION,
     _catalog_dir,
+    bullet_land_signatures,
     read_surface,
 )
 from verity.examples.hamby_validation import _resolve_study, iter_bullet_studies
-from verity.signature import striation_signature
 
 FEATURES = ("diag_mean", "diag_contrast", "offset_margin", "lag_coherence", "diag_min")
 
 
 def _sig_cache_dir() -> Path:
+    # Spectral keeps its original tag, so caches from before the orientation switch
+    # still serve it. Search signatures carry the bullet's consensus lean.
     tag = f"ls{LAMBDA_S:g}_lc{LAMBDA_C:g}_o{int(ORIENT)}"
+    if ORIENT and ORIENTATION != "spectral":
+        tag += f"_{ORIENTATION}-bullet"
     d = _catalog_dir() / ".verity" / "cache" / "sig" / tag
     d.mkdir(parents=True, exist_ok=True)
     return d
 
 
-def _cached_signature(store, content_hash: str, cache_dir: Path) -> np.ndarray:
-    """Striation signature for a scan, cached by content hash (the same SHA-256
-    the catalog uses) so repeated experiment runs are fast and invalidation-free."""
-    path = cache_dir / f"{content_hash}.npy"
-    if path.exists():
-        return np.load(path)
-    surface = read_surface(store.get(content_hash))
-    sig = striation_signature(surface, lambda_s=LAMBDA_S, lambda_c=LAMBDA_C, orient=ORIENT)
-    np.save(path, sig)
-    return sig
+def cached_bullet_signatures(store, content_hashes: list[str], cache_dir: Path) -> list:
+    """One bullet's land signatures, cached per scan by content hash (the same SHA-256
+    the catalog uses) so repeated experiment runs are fast and invalidation-free. A
+    scan belongs to one bullet, so its consensus-lean signature is stable per hash."""
+    paths = [cache_dir / f"{h}.npy" for h in content_hashes]
+    if all(p.exists() for p in paths):
+        return [np.load(p) for p in paths]
+    sigs = bullet_land_signatures([read_surface(store.get(h)) for h in content_hashes])
+    for p, sig in zip(paths, sigs, strict=True):
+        np.save(p, sig)
+    return sigs
 
 
 def load_bullets(session, store, study, cache_dir) -> list[tuple[int, str, list[np.ndarray]]]:
@@ -78,12 +84,13 @@ def load_bullets(session, store, study, cache_dir) -> list[tuple[int, str, list[
             lands = session.exec(
                 select(m.Land).where(m.Land.bullet_id == bullet.id).order_by(m.Land.position)
             ).all()
-            sigs = []
+            hashes = []
             for land in lands:
                 scan = session.exec(select(m.Scan).where(m.Scan.land_id == land.id)).first()
                 if scan is not None:
-                    sigs.append(_cached_signature(store, scan.content_hash, cache_dir))
-            if sigs:
+                    hashes.append(scan.content_hash)
+            if hashes:
+                sigs = cached_bullet_signatures(store, hashes, cache_dir)
                 out.append((firearm.id, bullet.external_id, sigs))
     return out
 

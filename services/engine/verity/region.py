@@ -6,10 +6,11 @@ of the scan: the groove shoulders at the two ends of the across-striae axis are
 cross-correlation; the striae themselves occupy only the inner ~40-60%. This
 module isolates that band:
 
-1. **Orient** the striae vertical via the 2-D power spectrum — striae are parallel
-   lines whose energy concentrates *across* them in the FFT, and the
-   low-frequency grooves and the rectangular-edge cross are excluded, so it is
-   robust where a structure-tensor or variance search is fooled (wide scans).
+1. **Orient** the striae vertical. The 2-D power spectrum picks the axis they run
+   along — striae are parallel lines whose energy concentrates *across* them in the
+   FFT, and the low-frequency grooves and the rectangular-edge cross are excluded,
+   so it is robust where a structure-tensor or unconstrained variance search is
+   fooled (wide scans). The lean from that axis is then found directly.
 2. **Collapse** along the striae to the across-striae profile.
 3. **Crop** a fixed fraction off each end to remove both groove shoulders,
    keeping the inner striae band.
@@ -18,23 +19,24 @@ Replacing the structure-tensor orientation with this on the real data took the
 barrel-disjoint ``Cllr`` from 0.60 to 0.11 on Hamby-252 and recovered the
 wide-scan studies (Phoenix/Hamby-173) from chance to AUC ~0.96.
 
-That spectral path is the default, and every bundled reference and published number
-was built with it. It does not straighten striae that lean off the array axis, though.
+``orientation="search"`` is the default. It keeps the spectral estimate only to pick
+the axis the striae run along (:func:`striae_axis`), then finds their lean within
+15 degrees of that axis directly (:func:`striae_lean`). It collapses with a shear about
+the middle row instead of a rotation, so the profile stays on the scan's own column
+grid and nothing is cropped. :func:`bullet_orientation` gives every land of a bullet
+one consensus lean. Because the axis comes from the spectrum, the search never has to
+choose between the two axes, which is where a free variance search goes wrong on wide
+scans.
+
+``orientation="spectral"`` is the original path, kept so results built with it stay
+reproducible. It does not straighten striae that lean off the array axis.
 :func:`oriented_field` rotates by ``90 - striae_angle`` but ``scipy.ndimage.rotate``
 turns the other way in row and column coordinates, so a lean is doubled rather than
 removed. :func:`striae_angle` also takes its moments in FFT index units, which scales
 the tangent of the lean it reads by the field's length along the striae over its width
 across them. On a synthetic 1500 by 1300 land an 8 degree lean ends up 17.2 degrees
-off vertical. Lands that are short along the striae still separate under this error.
-Lands that are long along them lose most of their signal.
-
-``orientation="search"`` is the opt-in alternative. It keeps the spectral estimate
-only to pick the axis the striae run along (:func:`striae_axis`), finds their lean
-from that axis directly (:func:`striae_lean`), and collapses with a shear about the
-middle row instead of a rotation, so the profile stays on the scan's own column grid
-and nothing is cropped. :func:`bullet_orientation` gives every land of a bullet one
-consensus lean. Switching the default needs the references and published numbers
-rebuilt with it first.
+off vertical. References and published numbers from before December 2026 were built
+with this path, under scorer config hash ``ea4ddd51``.
 """
 
 from __future__ import annotations
@@ -44,7 +46,7 @@ from scipy.ndimage import affine_transform, rotate
 
 DEFAULT_KEEP = 0.5
 ORIENTATIONS = ("spectral", "search")
-DEFAULT_ORIENTATION = "spectral"
+DEFAULT_ORIENTATION = "search"
 MAX_LEAN = 15.0  # degrees either side of the striae axis that the lean search covers
 _COARSE_STEP = 0.25
 _FINE_STEP = 0.05

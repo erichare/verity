@@ -15,6 +15,7 @@ cached studies into ``striated_land.npz``. Run from the repo root:
 from __future__ import annotations
 
 import csv
+import os
 import random
 import sys
 from collections import defaultdict
@@ -31,7 +32,8 @@ from ._reference_io import write_reference
 
 _LAMBDA_S, _LAMBDA_C = DEFAULT_SCORER_CONFIG.lambda_s, DEFAULT_SCORER_CONFIG.lambda_c
 _ROOT = Path(__file__).resolve().parents[4]  # repo root, regardless of CWD
-_CACHE = _ROOT / "services/catalog/.verity/cache/bulletxtrctr"
+_CATALOG = Path(os.environ.get("VERITY_CATALOG_DIR", _ROOT / "services/catalog"))
+_CACHE = _CATALOG / ".verity/cache/bulletxtrctr"
 _OUT = _ROOT / "services/api/verity_api/references/striated_land.npz"
 _N_KM, _N_KNM = 2000, 4000  # different-source is the broader prior
 

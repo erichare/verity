@@ -126,13 +126,13 @@ const COMPARE_RESPONSE = `{
   "direction": "same source",
   "verbal": "moderately strong support for same source",
   "lr_bound_log10": 2.16,
-  "log10_lr_ci_lo": 1.74, "log10_lr_ci_hi": 2.16,  // 95% credible interval (clustered bootstrap)
+  "log10_lr_ci_lo": 2.01, "log10_lr_ci_hi": 2.29,  // 95% credible interval (clustered bootstrap)
   "lr_ci_method": "bootstrap-clustered",
-  "score": 0.153,
+  "score": 0.277,
   "score_kind": "bullet-contrast",
   "reference": {                                  // diagnostics are the in-sample fit;
-    "name": "pooled bullet-land reference (Hamby-252 & 173, …)",  // source-disjoint Cllr ≈ 0.19
-    "n_km": 146, "n_knm": 1755, "auc": 0.984, "cllr": 0.193, "cllr_min": 0.168
+    "name": "pooled bullet-land reference (Hamby-252 & 173, …)",  // source-disjoint Cllr ≈ 0.10
+    "n_km": 146, "n_knm": 1755, "auc": 0.999, "cllr": 0.076, "cllr_min": 0.042
   },
   "attribution":   [{ "x_frac": 0.0,  "w_frac": 0.167, "corr": 0.91, "…": "…" }],
   "attribution_b": [{ "x_frac": 0.008,"w_frac": 0.167, "corr": 0.91, "…": "…" }],
@@ -146,10 +146,10 @@ const COMPARE_RESPONSE = `{
 const RECIPE_EXCERPT = `{
   "handle": "sha256:632d8a8b9943fb71…",        // the content address of this computation
   "engine_version": "0.1.0",
-  "scorer_config_hash": "ea4ddd513b57…",
+  "scorer_config_hash": "188ce389910b…",
   "inputs": { "mark_a": ["8ab45f56…"], "mark_b": ["ed232b90…"] },   // SHA-256 of each scan
   "reference": {
-    "name": "Fadul cartridge cases", "scorer_config_hash": "ea4ddd513b57…",
+    "name": "Fadul cartridge cases", "scorer_config_hash": "188ce389910b…",
     // in-sample reference fit, not a validation claim — the frozen public
     // cartridge benchmark reads AUC 0.922 (fold mean; see /benchmark)
     "diagnostics": { "n_km": 10, "n_knm": 180, "auc": 0.997, "cllr_min": 0.07 }

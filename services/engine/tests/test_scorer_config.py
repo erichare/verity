@@ -29,6 +29,22 @@ def test_config_hash_is_stable_and_sensitive():
     assert dataclasses.replace(DEFAULT_SCORER_CONFIG, name="other").config_hash != h
 
 
+def test_orientation_defaults_to_the_search_and_spectral_keeps_the_old_hash():
+    # Every reference and published number from before December 2026 carries this hash.
+    legacy = "ea4ddd513b57ce8a3dd117dabc6d539432f7ddfab382c425837ead8199a6e127"
+    assert DEFAULT_SCORER_CONFIG.orientation == "search"
+    assert ScorerConfig(orientation="spectral").config_hash == legacy
+    assert DEFAULT_SCORER_CONFIG.config_hash != legacy
+    assert ScorerConfig.from_overrides({"orientation": "spectral"}).config_hash == legacy
+
+
+def test_orientation_is_validated():
+    with pytest.raises(ValueError):
+        ScorerConfig(orientation="sideways")
+    with pytest.raises(ValueError, match="invalid scorer_config"):
+        ScorerConfig.from_overrides({"orientation": "sideways"})
+
+
 def test_to_dict_is_json_friendly():
     import json
 

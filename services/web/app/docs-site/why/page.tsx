@@ -201,9 +201,10 @@ export default function WhyPage() {
               the method page
             </a>{" "}
             exactly; the Ames Lab row is a non-deployed proof scorer kept for the Chumbley comparison.
-            The trained specialists lead on their home sets — bulletxtrctr on bullets, cmcR on Fadul —
-            as expected: Verity&rsquo;s contribution is the calibrated, bounded, deployable LR layer,
-            not a better matcher. We report the losses alongside the wins on purpose; every figure here
+            The trained specialists lead on their home sets, bulletxtrctr on Hamby-252 and cmcR on
+            Fadul. On PGPD Beretta both bullet scorers separate the barrels completely, and
+            Verity&rsquo;s calibrated Cllr is the lower of the two. Verity&rsquo;s contribution is
+            the calibrated, bounded, deployable LR layer, not a better matcher. We report the losses alongside the wins on purpose; every figure here
             traces to a protocol-labeled row in the{" "}
             <a
               href="https://github.com/erichare/verity/blob/main/docs/headline-numbers.md"

@@ -110,7 +110,7 @@ $\Cllr$ metric from forensic speaker recognition.
 \section{How it works}
 \textbf{One pipeline, any mark.} ISO-standard surface metrology (degree-2 form
 removal; ISO~16610 roughness band, $\lambda_s=\SI{4}{\micro\meter}$,
-$\lambda_c=\SI{250}{\micro\meter}$) $\rightarrow$ FFT-based striae orientation and
+$\lambda_c=\SI{250}{\micro\meter}$) $\rightarrow$ striae orientation by direct search and
 signature extraction $\rightarrow$ comparison $\rightarrow$ a calibrated likelihood
 ratio. \textbf{Congruent Matching Regions} generalizes Song's cell-counting:
 partition one surface into regions, register each against the other, count the
@@ -129,12 +129,12 @@ that directly answers Cuellar et al.:
 
 \begin{claimbox}
 \centering
-\textbf{Barrel-disjoint test $\Cllr = \num{0.113}\pm\num{0.066}$ \quad\textbar\quad
-test AUC $= \num{1.000}\pm\num{0.001}$}\\[1pt]
+\textbf{Barrel-disjoint test $\Cllr = \num{0.114}\pm\num{0.084}$ \quad\textbar\quad
+test AUC $= \num{1.000}\pm\num{0.000}$}\\[1pt]
 {\small (full-study totals: 46 same-source / 549 different-source pairs across 10
 barrels; each fold tests only the pairs among its four held-out barrels; in-sample
-$\Cllr = \num{0.077}$, $\Cllr^{\min}=\num{0.032}$, ECE $=\num{0.031}$,
-EER $=\SI{2.1}{\percent}$.)}
+$\Cllr = \num{0.038}$, $\Cllr^{\min}=\num{0.005}$, ECE $=\num{0.024}$,
+EER $=\SI{0.1}{\percent}$.)}
 \end{claimbox}
 
 \vspace{3pt}
@@ -147,10 +147,10 @@ EER $=\SI{2.1}{\percent}$.)}
     \toprule
     \textbf{Study} & \textbf{\code{diag\_mean}} & \textbf{\code{diag\_contrast}} \\
     \midrule
-    Hamby-252      & \num{0.121} & \textbf{\num{0.113}} \\
-    PGPD Beretta   & \num{0.299} & \textbf{\num{0.273}} \\
-    Phoenix Ruger  & \textbf{\num{0.252}} & \num{0.354} \\
-    Hamby-173      & \num{0.456} & \textbf{\num{0.338}} \\
+    Hamby-252      & \textbf{\num{0.075}} & \num{0.114} \\
+    PGPD Beretta   & \num{0.079} & \textbf{\num{0.078}} \\
+    Phoenix Ruger  & \num{0.134} & \textbf{\num{0.118}} \\
+    Hamby-173      & \num{0.392} & \textbf{\num{0.287}} \\
     \bottomrule
   \end{tabular}
 \end{minipage}\hfill
@@ -159,8 +159,8 @@ EER $=\SI{2.1}{\percent}$.)}
   \vspace{-2pt}
   \includegraphics[width=\linewidth]{fig_scorer_selection.pdf}
   \captionof{figure}{Scorer chosen \emph{by data}: \code{diag\_contrast} has the
-    lowest cross-study source-disjoint $\Cllr$; adding fusion capacity does not help,
-    and the isotonic fusion overfits.}
+    lowest cross-study source-disjoint $\Cllr$. Adding fusion capacity does not lower
+    the mean.}
 \end{minipage}
 
 \vspace{4pt}

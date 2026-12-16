@@ -23,12 +23,13 @@ import numpy as np
 
 from verity.cmr import cmr_regions_1d_pair
 from verity.compare import (
-    _land_fields,
+    _bullet_fields,
     _to_preview,
     compare_bullets_with_previews,
     compare_with_previews,
 )
 from verity.decision.lr import ScoreLRModel, cllr_min
+from verity.decision.scorer_config import DEFAULT_SCORER_CONFIG
 from verity.preprocess import isolate_roughness, remove_form
 from verity.registration.align import align_1d
 from verity.report import build_comparison_report
@@ -72,8 +73,9 @@ def _example(a_paths: list[Path], b_paths: list[Path], scores, labels) -> dict:
     # Stage intermediates for the strongest-matching land of A (+ its partner in B).
     leveled = remove_form(surfaces_a[ia], degree=2)
     roughness = isolate_roughness(leveled, _LAMBDA_S, _LAMBDA_C)
-    sig_a, band_a = _land_fields(surfaces_a[ia])
-    sig_b, band_b = _land_fields(surfaces_b[ib])
+    # The bullet path straightens every land with the bullet's consensus lean.
+    sig_a, band_a = _bullet_fields(surfaces_a, DEFAULT_SCORER_CONFIG)[ia]
+    sig_b, band_b = _bullet_fields(surfaces_b, DEFAULT_SCORER_CONFIG)[ib]
     lag, _ccf = align_1d(sig_a, sig_b)
 
     def sig_list(s: np.ndarray) -> list[float]:

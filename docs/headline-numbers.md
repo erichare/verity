@@ -47,6 +47,32 @@ original result and document the decoder correction separately rather than
 silently replacing the registered outcome. Update this registry and downstream
 claims together with the resulting evidence.
 
+## Striae orientation change (2026-12-16)
+
+The default bullet orientation is now the striae lean search, under scorer config
+`188ce389910bca6cecf36abd57b50a5045f0a02ca7d18e08a72068de35221a2c`. The old spectral
+step rotated each land the wrong way and read the angle in FFT index units, so it
+roughly doubled the lean of the striae. Every bullet figure below was recomputed
+under the new config. The figures it replaces were computed under `ea4ddd51…`.
+
+| Bullet figure | Before (`ea4ddd51…`) | Now (`188ce389…`) |
+|---|---|---|
+| In-sample Cllr (deployed reference) | 0.193 | 0.076 |
+| Source-disjoint pooled Cllr | 0.186 ± 0.126 | 0.095 ± 0.092 |
+| Frozen benchmark `bullets-v1` Cllr (fold mean) | 0.205 ± 0.125 | 0.106 ± 0.110 |
+| Hamby-252 barrel-disjoint Cllr | 0.113 ± 0.066 | 0.114 ± 0.084 |
+| PGPD Beretta barrel-disjoint Cllr | 0.273 | 0.078 |
+| Phoenix Ruger barrel-disjoint Cllr | 0.354 | 0.118 |
+| Hamby-173 barrel-disjoint Cllr | 0.338 | 0.287 |
+
+Cartridge and toolmark scores never pass through this step, so their figures did not
+change. Their references keep their scores and record the new config hash. The
+`cartridge-v1` and `toolmark-v1` splits and the Weller pre-registered record keep
+`ea4ddd51…`, the config they were run under. Setting `orientation="spectral"`
+reproduces the old bullet figures. These rebuilds used the decoder that honors
+`ValidPointsLink`, and under the spectral orientation it reproduced the committed
+bullet figures, so the codec change above did not move them on these four studies.
+
 ---
 
 ## Bullet lands — striated (`bullet_pooled.npz`; Hamby-252 & 173, PGPD Beretta, Phoenix)
@@ -55,18 +81,19 @@ claims together with the resulting evidence.
 
 | Protocol | Cllr | Cllr_min | AUC |
 |---|---|---|---|
-| In-sample (deployed reference) | 0.193 | 0.168 | 0.984 |
-| Source-disjoint (whitepaper / cmr_table) | 0.186 ± 0.126 | — | 0.989 |
-| **Frozen benchmark `bullets-v1`** (fold mean) | **0.205 ± 0.125** | 0.136 | 0.979 |
-| Single study — Hamby-252 alone, barrel-disjoint | **0.113 ± 0.066** | — | 1.000 |
+| In-sample (deployed reference) | 0.076 | 0.042 | 0.999 |
+| Source-disjoint (whitepaper / cmr_table) | 0.095 ± 0.092 | — | 0.999 |
+| **Frozen benchmark `bullets-v1`** (fold mean) | **0.106 ± 0.110** | 0.050 | 0.986 |
+| Frozen benchmark `bullets-v1` (pooled) | 0.128 | 0.087 | 0.982 |
+| Single study — Hamby-252 alone, barrel-disjoint | **0.114 ± 0.084** | — | 1.000 |
 | Specialist `bulletxtrctr`, Hamby-252 (same protocol) | 0.064 ± 0.015 | — | ≈1.000 |
 
-**Read this as:** pooled in-sample (0.193) and pooled source-disjoint (0.186) are nearly
-identical — *low calibration loss, the headline strength*. The frozen benchmark (0.205)
-is the number an outside party reproduces. "≈0.11" is **Hamby-252 alone**, the single
-strongest study — never quote it as the pooled figure. On Hamby-252 the trained
-`bulletxtrctr` specialist still leads (0.064); Verity's bullet contribution is the
-calibrated, bounded, deployable LR layer, not a better matcher.
+**Read this as:** the in-sample fit (0.076) sits below the source-disjoint figure (0.095)
+because train equals test there. The frozen benchmark (0.106) is the number an outside
+party reproduces. Hamby-252 alone (0.114) is now close to the pooled figures, so it is no
+longer the best single study. Quote it with its own label and never as the pooled figure.
+On Hamby-252 the trained `bulletxtrctr` specialist still leads (0.064). Verity's bullet
+contribution is the calibrated, bounded, deployable LR layer, not a better matcher.
 
 ## Cartridge breech faces — impressed (`cartridge_fadul.npz`; Fadul 10 slides)
 
@@ -158,8 +185,8 @@ Verity-side figure carries a scorer label, and all splits are source-disjoint
 
 | Study (split) | Verity scorer (as labeled) | Verity Cllr | Verity AUC | Specialist | Specialist Cllr | Specialist AUC |
 |---|---|---|---|---|---|---|
-| Hamby-252 (barrel-disjoint) | production CMR-1D `diag_contrast` | 0.113 | 1.000 | `bulletxtrctr` | 0.064 ± 0.015 | ≈1.000 |
-| PGPD Beretta (barrel-disjoint) | production CMR-1D `diag_contrast` | 0.273 | 0.999 | `bulletxtrctr` | 0.171 ± 0.088 | ≈1.000 |
+| Hamby-252 (barrel-disjoint) | production CMR-1D `diag_contrast` | 0.114 | 1.000 | `bulletxtrctr` | 0.064 ± 0.015 | ≈1.000 |
+| PGPD Beretta (barrel-disjoint) | production CMR-1D `diag_contrast` | 0.078 | 1.000 | `bulletxtrctr` | 0.171 ± 0.088 | ≈1.000 |
 | Fadul 10-slide (source-disjoint) | deployed CMR-2D — frozen benchmark `cartridge-v1` (fold mean) | 0.398 ± 0.202 | 0.922 | `cmcR` (slide-disjoint) | 0.194 | ≈1.000 |
 | tmaRks 56 tool-edges (edge-disjoint) | deployed CMR-1D — frozen benchmark `toolmark-v1` (fold mean) | 0.330 ± 0.047 | 0.943 | — (no Chumbley run on tmaRks) | — | — |
 | Ames Lab screwdrivers (tool-disjoint) | **naive global 1-D CCF — proof scorer, not deployed** | 0.813 ± 0.191 | 0.807 | Chumbley U (`toolmaRk`) | 0.957 ± 0.050 | 0.608 |
@@ -169,8 +196,8 @@ whitepaper per-study table — no specialist baseline was run on these here):
 
 | Study | Cllr | Cllr_min | AUC |
 |---|---|---|---|
-| Phoenix PD Ruger P-95 (NBTRD) | 0.354 | 0.105 | 0.972 |
-| Hamby-173, full (NBTRD) | 0.338 | 0.158 | 0.971 |
+| Phoenix PD Ruger P-95 (NBTRD) | 0.118 | 0.000 | 1.000 |
+| Hamby-173, full (NBTRD) | 0.287 | 0.037 | 0.996 |
 
 ### Quoting policy (head-to-head)
 
@@ -184,21 +211,24 @@ whitepaper per-study table — no specialist baseline was run on these here):
    proof-scorer label, after the tmaRks figure.
 3. **Cartridge head-to-head follows the cartridge quoting policy above** — the frozen
    `cartridge-v1` benchmark leads.
-4. **Say plainly that the specialists lead on their home sets** (`bulletxtrctr` on
-   bullets, `cmcR` on Fadul). Verity's contribution is the calibrated, bounded,
-   deployable LR layer, not a better matcher.
+4. **Say plainly where the specialists lead.** `bulletxtrctr` leads on Hamby-252 and
+   `cmcR` leads on Fadul. On PGPD Beretta both bullet scorers separate the barrels
+   completely and Verity's calibrated Cllr is the lower of the two, so say that too.
+   Verity's contribution is the calibrated, bounded, deployable LR layer, not a better
+   matcher.
 
 ---
 
 ## The one-line generalization claim
 
 One algorithm (CMR), one frozen scorer config (hash
-`ea4ddd513b57ce8a3dd117dabc6d539432f7ddfab382c425837ead8199a6e127`), reduced to three
-mark families and validated source-disjoint in each:
+`188ce389910bca6cecf36abd57b50a5045f0a02ca7d18e08a72068de35221a2c`), reduced to three
+mark families and validated source-disjoint in each. The cartridge and toolmark splits
+were run under `ea4ddd51…`, and their scores are the same under both configs.
 
 | Mark family | Reduction | Frozen-benchmark Cllr (fold mean) |
 |---|---|---|
-| Bullet lands (striated) | consecutive matching striae (1-D) | 0.205 ± 0.125 |
+| Bullet lands (striated) | consecutive matching striae (1-D) | 0.106 ± 0.110 |
 | Cartridge breech faces (impressed) | congruent matching cells / CMC (2-D) | 0.398 ± 0.202 |
 | Screwdriver toolmarks (striated) | Chumbley striae (1-D) | 0.330 ± 0.047 |
 

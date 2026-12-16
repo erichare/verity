@@ -29,7 +29,7 @@ import numpy as np
 from verity.aggregate import bullet_comparison
 from verity.examples.hamby_km_knm import LAMBDA_C, LAMBDA_S, _catalog_dir, read_surface
 from verity.examples.hamby_validation import _resolve_study, iter_bullet_studies
-from verity.examples.margin_levers import _cached_signature, _sig_cache_dir
+from verity.examples.margin_levers import _sig_cache_dir, cached_bullet_signatures
 from verity.region import DEFAULT_KEEP
 from verity.trace import land_trace
 
@@ -200,12 +200,13 @@ def _load_bullets_for_pairs(session, store, study, cache_dir):
             lands = session.exec(
                 select(m.Land).where(m.Land.bullet_id == bullet.id).order_by(m.Land.position)
             ).all()
-            sigs = []
+            hashes = []
             for land in lands:
                 scan = session.exec(select(m.Scan).where(m.Scan.land_id == land.id)).first()
                 if scan is not None:
-                    sigs.append(_cached_signature(store, scan.content_hash, cache_dir))
-            if sigs:
+                    hashes.append(scan.content_hash)
+            if hashes:
+                sigs = cached_bullet_signatures(store, hashes, cache_dir)
                 out.append(
                     {
                         "bullet_id": bullet.id,
