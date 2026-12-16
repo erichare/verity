@@ -51,13 +51,13 @@ A likelihood ratio with its verbal equivalent and a **credible interval** (a clu
   "lr_bound_log10": 2.16,
   // a percentile credible interval on log10 LR — the reference is bootstrapped
   // (clustered by source/barrel) and refit
-  "log10_lr_ci_lo": 1.74, "log10_lr_ci_hi": 2.16, "lr_ci_method": "bootstrap-clustered",
-  // reference diagnostics are the *in-sample* fit of the named reference; the honest
-  // validation figure is the source-disjoint Cllr ≈ 0.19 pooled (≈ 0.11 on Hamby-252
-  // alone) — every number, with its protocol, lives in docs/headline-numbers.md
+  "log10_lr_ci_lo": 2.01, "log10_lr_ci_hi": 2.29, "lr_ci_method": "bootstrap-clustered",
+  // reference diagnostics are the in-sample fit of the named reference. The validation
+  // figure is the source-disjoint Cllr of about 0.10 pooled. Every number, with its
+  // protocol, lives in docs/headline-numbers.md
   "reference": { "name": "pooled bullet-land reference (Hamby-252 & 173, Beretta, Phoenix)",
                  "n_km": 146, "n_knm": 1755,
-                 "auc": 0.984, "cllr": 0.193, "cllr_min": 0.168 },
+                 "auc": 0.999, "cllr": 0.076, "cllr_min": 0.042 },
   "attribution": [ /* the matched regions — the explanation */ ],
   "scope_note": "This is a calibrated weight of evidence on the pooled bullet-land reference population. It is not a verdict: it is one input to an examiner's judgment, alongside case context. It is not a claim about the error rate of striated examination, which remains unknown."
 }
@@ -72,7 +72,7 @@ A likelihood ratio with its verbal equivalent and a **credible interval** (a clu
 
 | Mark family | Frozen split | Cllr | AUC |
 |---|---|---|---|
-| Bullet lands (striated) | `bullets-v1` | 0.205 ± 0.125 | 0.979 |
+| Bullet lands (striated) | `bullets-v1` | 0.106 ± 0.110 | 0.986 |
 | Cartridge breech faces (impressed) | `cartridge-v1` | 0.398 ± 0.202[^cart] | 0.922 |
 | Screwdriver toolmarks (striated) | `toolmark-v1` | 0.330 ± 0.047 | 0.943 |
 
@@ -82,13 +82,13 @@ These characterize **weight of evidence on the named references**, not field err
 
 | Protocol | Cllr | AUC |
 |---|---|---|
-| In-sample (deployed reference — optimistic by construction, not a validation claim) | 0.193 (Cllr_min 0.168) | 0.984 |
-| Source-disjoint, pooled four studies | 0.186 ± 0.126 | 0.989 |
-| Frozen open benchmark `bullets-v1` (fold mean) | 0.205 ± 0.125 | 0.979 |
-| Hamby-252 alone, barrel-disjoint[^h252] | 0.113 ± 0.066 | 1.000 |
+| In-sample (deployed reference — optimistic by construction, not a validation claim) | 0.076 (Cllr_min 0.042) | 0.999 |
+| Source-disjoint, pooled four studies | 0.095 ± 0.092 | 0.999 |
+| Frozen open benchmark `bullets-v1` (fold mean) | 0.106 ± 0.110 | 0.986 |
+| Hamby-252 alone, barrel-disjoint[^h252] | 0.114 ± 0.084 | 1.000 |
 | Specialist `bulletxtrctr` (random forest), identical protocol, Hamby-252 | 0.064 ± 0.015 | ≈ 1.000 |
 
-An informative, calibrated weight of evidence **from metrology alone**[^cllr]. The trained `bulletxtrctr` random-forest specialist, run through the identical protocol, reaches **Cllr ≈ 0.06 on Hamby-252** — the specialist still leads on its home turf; Verity's contribution on bullets is the calibrated, bounded, deployable LR layer, not a better matcher.
+An informative, calibrated weight of evidence **from metrology alone**[^cllr]. The trained `bulletxtrctr` random-forest specialist, run through the identical protocol, reaches **Cllr ≈ 0.06 on Hamby-252**, so the specialist still leads on its home turf. On PGPD Beretta both separate the barrels completely and Verity's calibrated Cllr is the lower (0.078 against 0.171). Verity's contribution on bullets is the calibrated, bounded, deployable LR layer, not a better matcher. These bullet figures use the striae lean search adopted in December 2026 (scorer config `188ce389…`). The figures it replaced are listed in [`docs/headline-numbers.md`](docs/headline-numbers.md).
 
 > `diag_contrast` was selected over the Phase-1 `diag_mean` and a multivariate fusion by an explicit barrel-disjoint ablation (`verity-margin`) — candidly, that ablation reused the same four studies as this validation, so a one-shot confirmation on untouched data was the next milestone (see the whitepaper's Limitations). **That confirmation has now run, once, as pre-registered** ([OSF](https://osf.io/prjs9), registered 2026-07-01 before any Weller data access): the frozen Fadul-calibrated pipeline transferred to the independent Weller et al. (2012) set at **pooled Cllr 0.163** (95% CI 0.147–0.189), AUC 0.9995 — H1 supported. That the pooled figure sits below the within-study Fadul reference (0.343) reflects Weller's own strong separation and ~37× more same-source pairs; the within-study `cartridge-v2` split isolates it at Cllr 0.045. Every figure, with its protocol, is in [`docs/headline-numbers.md`](docs/headline-numbers.md).
 
@@ -224,6 +224,6 @@ A polyglot monorepo: one Rust codec core, thin language bindings, and the Python
 Dual-licensed under either of [**MIT**](LICENSE-MIT) or [**Apache-2.0**](LICENSE-APACHE), at your option. Bundled reference data carries its own upstream attribution — see [`services/api/verity_api/references/NOTICE.md`](services/api/verity_api/references/NOTICE.md).
 
 [^protocol]: Barrel-disjoint: no barrel in both train and test; reported per study, never pooled across makes. First-principles: no learned representation.
-[^h252]: Hamby-252 alone — the single strongest study, not the pooled figure; the pooled source-disjoint Cllr is ≈ 0.19 and the frozen `bullets-v1` benchmark reproduces ≈ 0.21.
+[^h252]: Hamby-252 alone, not the pooled figure. The pooled source-disjoint Cllr is about 0.10 and the frozen `bullets-v1` benchmark reproduces 0.106.
 [^cllr]: `Cllr < 1` = informative; the `Cllr − Cllr_min` gap is the calibration loss the source-disjoint split exposes — answering the Cuellar et al. critique on its own terms.
 [^cart]: With only 10 same-source Fadul pairs, per-fold AUC is unstable across protocols (a small-n artifact, not a contradiction — see [`docs/headline-numbers.md`](docs/headline-numbers.md)). The specialist `cmcR` still leads on Fadul; CMR-2D → CMC parity is open roadmap.

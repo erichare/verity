@@ -24,8 +24,11 @@ planning notes.
 Committed at [`services/catalog/benchmarks/`](../services/catalog/benchmarks/), one
 directory per split (`pairs.csv.gz`, `folds.json`, `marks.csv.gz`, `provenance.json`,
 and the Verity baseline submission + metrics). All three share one protocol — repeated
-source-disjoint folds, `test_frac = 0.4`, `seed = 0`, 10 folds — and one frozen scorer
-config (hash `ea4ddd51…`, in each `provenance.json`).
+source-disjoint folds, `test_frac = 0.4`, `seed = 0`, 10 folds. Each `provenance.json`
+records the scorer config its baseline was run under. `bullets-v1` was rerun under
+`188ce389…` when the striae lean search became the default in December 2026. Its pairs
+and split hash did not change. `cartridge-v1` and `toolmark-v1` keep `ea4ddd51…`, and
+their scores are the same under both configs.
 
 | Split | Modality | Pairs (KM / KNM) | Sources | Split hash (sha256, prefix) |
 |---|---|---|---|---|

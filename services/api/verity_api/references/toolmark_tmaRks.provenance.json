@@ -15,9 +15,15 @@
     ],
     "cmr_1d_corr": 0.5,
     "cmr_1d_lag": 10.0,
-    "name": "bullet-contrast"
+    "name": "bullet-contrast",
+    "orientation": "search"
   },
-  "scorer_config_hash": "ea4ddd513b57ce8a3dd117dabc6d539432f7ddfab382c425837ead8199a6e127",
+  "scorer_config_hash": "188ce389910bca6cecf36abd57b50a5045f0a02ca7d18e08a72068de35221a2c",
+  "scorer_config_restamp": {
+    "previous_hash": "ea4ddd513b57ce8a3dd117dabc6d539432f7ddfab382c425837ead8199a6e127",
+    "date": "2026-12-16",
+    "reason": "The default bullet orientation changed to the striae lean search. This reference's scores never pass through it, so they are unchanged and only the recorded config was updated."
+  },
   "cluster_scheme": "pair-source-set",
   "n_sources": 1596,
   "datasets": [

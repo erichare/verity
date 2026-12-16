@@ -13,16 +13,15 @@ protocols. Quoting them unlabeled looks like a contradiction; labeled, they are 
 different — and individually meaningful — claims:
 
 - **In-sample (deployed reference).** The whole-reference fit the live API embeds in a
-  report's `reference` block (bullets: Cllr 0.193, AUC 0.984). Train = test, so it is
+  report's `reference` block (bullets: Cllr 0.076, AUC 0.999). Train = test, so it is
   *optimistic by construction* — a diagnostic of the deployed calibration, **not a
   validation claim**.
 - **Source-disjoint.** No source (barrel, slide, tool) appears in both train and test.
-  This is the honest generalization test: for pooled bullet lands, Cllr 0.186 ± 0.126.
-  That the in-sample (0.193) and source-disjoint (0.186) figures are nearly identical is
-  the headline strength — *low calibration loss*.
+  This is the honest generalization test: for pooled bullet lands, Cllr 0.095 ± 0.092.
+  The in-sample figure (0.076) sits a little below it because train equals test there.
 - **Frozen open benchmark.** The published, externally-reproducible protocol: frozen
   pairs, `test_frac = 0.4`, `seed = 0`, repeated source-disjoint folds, committed split
-  hashes. For bullets (`bullets-v1`) the fold-mean Cllr is 0.205 ± 0.125 — the number an
+  hashes. For bullets (`bullets-v1`) the fold-mean Cllr is 0.106 ± 0.110 — the number an
   outside party reproduces. See [`data-and-benchmark.md`](data-and-benchmark.md).
 
 `Cllr < 1` = informative; the `Cllr − Cllr_min` gap is the calibration loss the
@@ -36,17 +35,20 @@ under a stated protocol.
 The production scorer is `diag_contrast` — first-principles, no learned
 representation. Under a barrel-disjoint protocol (no barrel in both train and test;
 reported per study, never pooled across makes), it yields on held-out barrels
-**AUC ≈ 1.00 and test Cllr ≈ 0.11 on Hamby-252** — the single strongest study, never to
-be quoted as the pooled figure. The pooled four-study source-disjoint Cllr is ≈ 0.19,
-and the frozen `bullets-v1` benchmark reproduces ≈ 0.21. Across the four NBTRD bullet
-studies (Hamby-252/173, PGPD Beretta, Phoenix Ruger) **test Cllr ≈ 0.11–0.35 at
-AUC ≈ 0.97–1.00** (per-study table in the whitepaper's Validation section) — an
-informative, calibrated weight of evidence from metrology alone.
+**AUC ≈ 1.00 and test Cllr ≈ 0.11 on Hamby-252**, which is never to be quoted as the
+pooled figure. The pooled four-study source-disjoint Cllr is about 0.10, and the frozen
+`bullets-v1` benchmark reproduces 0.106. Across the four bullet studies (Hamby-252/173,
+PGPD Beretta, Phoenix Ruger) **test Cllr ≈ 0.08–0.29 at AUC ≈ 0.996–1.00** (per-study
+table in the whitepaper's Validation section). That is an informative, calibrated
+weight of evidence from metrology alone. These figures use the striae lean search
+adopted in December 2026. The figures it replaced are listed in
+[`headline-numbers.md`](headline-numbers.md).
 
 The trained `bulletxtrctr` random-forest specialist, run through the identical
-protocol, reaches **Cllr ≈ 0.06 on Hamby-252** (0.064 ± 0.015) — the specialist still
-leads on its home turf; Verity's contribution on bullets is the calibrated, bounded,
-deployable LR layer, not a better matcher.
+protocol, reaches **Cllr ≈ 0.06 on Hamby-252** (0.064 ± 0.015), so the specialist still
+leads on its home turf. On PGPD Beretta both separate the barrels completely and
+Verity's calibrated Cllr is the lower (0.078 against 0.171). Verity's contribution on
+bullets is the calibrated, bounded, deployable LR layer, not a better matcher.
 
 ## 3. How the scorer was selected — and the caveat
 

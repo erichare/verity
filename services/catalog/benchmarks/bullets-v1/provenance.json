@@ -24,10 +24,10 @@
  },
  "scorer": {
   "score_kind": "bullet-contrast",
-  "scorer_config_hash": "ea4ddd513b57ce8a3dd117dabc6d539432f7ddfab382c425837ead8199a6e127",
+  "scorer_config_hash": "188ce389910bca6cecf36abd57b50a5045f0a02ca7d18e08a72068de35221a2c",
   "reference_npz": "bullet_pooled.npz",
   "reference_generator": "build_bullet_pooled_reference",
-  "reference_git_commit": "cdec955"
+  "reference_git_commit": "e63ce38"
  },
  "datasets": [
   {
@@ -47,25 +47,25 @@
    "tag": "Hamby-173"
   }
  ],
- "git_commit": "93d3828",
+ "git_commit": "e63ce38",
  "verity_baseline": {
   "protocol_version": 1,
   "n_folds": 10,
-  "cllr": 0.20480970435353832,
-  "cllr_std": 0.12515477963448943,
-  "cllr_min": 0.13570523158193168,
-  "cllr_min_std": 0.10880787306881311,
-  "auc": 0.9792200856315508,
-  "auc_std": 0.024681690831350335,
-  "calibration_loss": 0.06910447277160664,
+  "cllr": 0.10614934540615446,
+  "cllr_std": 0.11034395319377052,
+  "cllr_min": 0.05043629191699994,
+  "cllr_min_std": 0.07529333582815043,
+  "auc": 0.9861390928910285,
+  "auc_std": 0.021179583129387513,
+  "calibration_loss": 0.05571305348915452,
   "pooled": {
    "n_pairs": 1901,
    "n_km": 146,
    "n_knm": 1755,
-   "cllr": 0.22168041015319678,
-   "cllr_min": 0.1890915375469392,
-   "auc": 0.9747843734145103,
-   "ece": 0.06112169754772934
+   "cllr": 0.1279440643502543,
+   "cllr_min": 0.0866829540683921,
+   "auc": 0.982187878078289,
+   "ece": 0.022338811151088583
   }
  }
 }

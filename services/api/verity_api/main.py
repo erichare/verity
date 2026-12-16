@@ -880,12 +880,12 @@ def _compute_report(
 
 _COMPARE_EXAMPLE = {
     "domain": "striated",
-    "score": 0.153,
+    "score": 0.277,
     "score_kind": "bullet-contrast",
     "likelihood_ratio": 146.0,
     "log10_lr": 2.16,
-    "log10_lr_ci_lo": 1.74,
-    "log10_lr_ci_hi": 2.16,
+    "log10_lr_ci_lo": 2.01,
+    "log10_lr_ci_hi": 2.29,
     "lr_ci_method": "bootstrap-clustered",
     "n_sources": 201,
     "direction": "same source",
@@ -896,9 +896,9 @@ _COMPARE_EXAMPLE = {
         "name": "pooled bullet-land reference (Hamby-252 & 173, Beretta, Phoenix)",
         "n_km": 146,
         "n_knm": 1755,
-        "cllr": 0.193,
-        "cllr_min": 0.168,
-        "auc": 0.984,
+        "cllr": 0.076,
+        "cllr_min": 0.042,
+        "auc": 0.999,
         # These diagnostics are the IN-SAMPLE fit of the deployed reference (optimistic by
         # construction — not a validation claim). Source-disjoint validation figures are in
         # docs/headline-numbers.md (https://docs.verity.codes/method).

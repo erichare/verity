@@ -64,8 +64,8 @@ _AMES_SCORER = "global 1-D CCF — proof scorer, not the deployed CMR-1D"
 
 _BULLET_NOTE = (
     "Same scans, same barrel-disjoint folds, both scorers. The trained specialist "
-    "leads on both sets — expected: Verity's bullet contribution is the calibrated, "
-    "bounded, deployable LR layer, not a better matcher."
+    "leads on Hamby-252. On PGPD Beretta both separate the barrels completely, and "
+    "Verity's calibrated Cllr is the lower of the two."
 )
 _CARTRIDGE_NOTE = (
     "Verity quotes the frozen public benchmark cartridge-v1 (fold mean), per the "

@@ -2,7 +2,7 @@
   "format_version": 1,
   "name": "pooled bullet-land reference (Hamby-252 & 173, Beretta, Phoenix)",
   "generator": "build_bullet_pooled_reference",
-  "git_commit": "cdec955",
+  "git_commit": "e63ce38",
   "seed": null,
   "scorer": {
     "lambda_s": 4e-06,
@@ -15,9 +15,10 @@
     ],
     "cmr_1d_corr": 0.5,
     "cmr_1d_lag": 10.0,
-    "name": "bullet-contrast"
+    "name": "bullet-contrast",
+    "orientation": "search"
   },
-  "scorer_config_hash": "ea4ddd513b57ce8a3dd117dabc6d539432f7ddfab382c425837ead8199a6e127",
+  "scorer_config_hash": "188ce389910bca6cecf36abd57b50a5045f0a02ca7d18e08a72068de35221a2c",
   "cluster_scheme": "pair-source-set",
   "n_sources": 201,
   "datasets": [
@@ -41,8 +42,8 @@
   "diagnostics": {
     "n_km": 146,
     "n_knm": 1755,
-    "auc": 0.9837919057097139,
-    "cllr": 0.19307688922129662,
-    "cllr_min": 0.16809429627262562
+    "auc": 0.9986184287554151,
+    "cllr": 0.07562896904499729,
+    "cllr_min": 0.041550499771657305
   }
 }

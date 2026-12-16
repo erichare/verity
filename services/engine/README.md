@@ -33,11 +33,11 @@ plan for the full method.
 **Phase-2a validation** (`examples/hamby_validation.py`, `uv run verity-validate-hamby`)
 turns the Phase-1 scores into calibrated LRs and characterizes them with a
 **barrel-disjoint** (source-disjoint) protocol on Hamby 252, scored with the
-production `diag_contrast` statistic: **AUC ≈ 1.0**, **`Cllr` ≈ 0.113**,
-`Cllr_min` ≈ 0.004 over 10 held-out-barrel folds — informative, calibrated
+production `diag_contrast` statistic: **AUC ≈ 1.0**, **`Cllr` ≈ 0.114**,
+`Cllr_min` ≈ 0.000 over 10 held-out-barrel folds — informative, calibrated
 weight of evidence from first-principles metrology, with *no learned
 representation yet*. It generalizes across studies (e.g. Phoenix PD Ruger P-95
-AUC 0.972 / `Cllr` 0.354, Hamby-173 AUC 0.971 / `Cllr` 0.338, both NBTRD).
+AUC 1.000 / `Cllr` 0.118, Hamby-173 AUC 0.996 / `Cllr` 0.287, both NBTRD).
 (`Cllr` < 1 = informative; the `Cllr` − `Cllr_min` gap is the calibration loss
 the source-disjoint split exposes — answering the Cuellar et al. 2024 critique on
 its own terms.)

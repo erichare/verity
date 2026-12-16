@@ -18,7 +18,7 @@ being quoted without its protocol label somewhere, this is the place.
 The exact figure you are challenging (value + metric), and where you saw it
 (README, whitepaper, verity.codes page, report PDF, talk/slide, …).
 
-> Example: "Bullet lands Cllr 0.205 ± 0.125 quoted on the benchmark page."
+> Example: "Bullet lands Cllr 0.106 ± 0.110 quoted on the benchmark page."
 
 ## Which protocol label
 

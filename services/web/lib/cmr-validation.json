@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-06-09",
-  "git_commit": "dfe1195",
-  "scorer_config_hash": "ea4ddd513b57ce8a3dd117dabc6d539432f7ddfab382c425837ead8199a6e127",
+  "generated_at": "2026-12-16",
+  "git_commit": "e63ce38",
+  "scorer_config_hash": "188ce389910bca6cecf36abd57b50a5045f0a02ca7d18e08a72068de35221a2c",
   "claim": "One algorithm, one scorer config (shared hash above), reduced to each modality and validated source-disjoint \u2014 CMR recovers the field-standard per-modality method in each case.",
   "reductions": [
     {
@@ -12,12 +12,12 @@
       "reference": "pooled: Hamby-252/173, PGPD Beretta, Phoenix",
       "n_km": 146,
       "n_knm": 1755,
-      "in_sample_auc": 0.9838,
-      "in_sample_cllr_min": 0.1681,
+      "in_sample_auc": 0.9986,
+      "in_sample_cllr_min": 0.0416,
       "source_disjoint": {
-        "cllr": 0.1859,
-        "cllr_sd": 0.1259,
-        "auc": 0.9889,
+        "cllr": 0.095,
+        "cllr_sd": 0.0921,
+        "auc": 0.9993,
         "n_folds": 10
       }
     },

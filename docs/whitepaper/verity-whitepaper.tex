@@ -72,7 +72,7 @@ deployed calibrated-LR API; and (5) a small methodological result --- a
 \diagcontrast{} scorer, selected over the Phase-1 mean-diagonal score and over
 multivariate fusion \emph{by data, not assumption}. On the Hamby-252 bullet
 benchmark Verity attains a barrel-disjoint (source-disjoint) test
-$\Cllr = \num{0.113} \pm \num{0.066}$ with test AUC $\num{1.000}$; we report
+$\Cllr = \num{0.114} \pm \num{0.084}$ with test AUC $\num{1.000}$; we report
 validation results per study and never pool across firearm makes. Beyond bullets,
 the \emph{same} pipeline under \emph{one} scorer configuration is validated
 source-disjoint on impressed cartridge breech faces (Fadul) and striated
@@ -242,23 +242,35 @@ ends of the across-striae axis have roughly $25\times$ the amplitude of the stri
 and are common to every land, so they swamp a naive cross-correlation. Verity
 isolates the striae band:
 \begin{enumerate}
-  \item \textbf{Orient.} Estimate the striae direction from the 2-D power spectrum.
-        A Hann window suppresses the rectangular-edge cross; a mid-frequency annulus
+  \item \textbf{Orient.} Find the axis the striae run along, then their lean off
+        it. The axis comes from the 2-D power spectrum. A Hann window suppresses the
+        rectangular-edge cross, a mid-frequency annulus
         ($0.04\,r_{\max} < r < 0.5\,r_{\max}$) drops the DC term and the
-        low-frequency grooves; the dominant power direction is read off the
-        spectral second-moment tensor, and the striae run perpendicular to it. The
-        field is rotated so the striae are vertical.
+        low-frequency grooves, and the striae run perpendicular to the dominant
+        power direction. The lean is found by direct search. The field is sheared
+        at every lean from $-15^\circ$ to $15^\circ$ in $0.25^\circ$ steps, then in
+        $0.05^\circ$ steps around the best, and collapsed along the striae each
+        time. The lean that keeps the most variance in the inner band wins. The
+        lands of one bullet share one twist, so every land of a bullet is sheared by
+        the median of its lands' leans.
   \item \textbf{Collapse.} Average along the striae (weighted by validity) to the
         1-D across-striae profile.
   \item \textbf{Crop.} Remove a fixed fraction off each end (default: keep the inner
         $50\%$) to discard both groove shoulders.
 \end{enumerate}
 The cropped across-striae profile is the \emph{signature} --- the object compared.
-This FFT-based orientation is the single most consequential engineering choice in
-the pipeline: replacing a structure-tensor orientation with it took the
+Orientation is the single most consequential engineering choice in the
+pipeline. Replacing a structure-tensor orientation with a spectral estimate took the
 barrel-disjoint $\Cllr$ on Hamby-252 from $\approx\!0.60$ to $\approx\!0.11$ and
 recovered the wide-scan studies (Phoenix, Hamby-173) from chance to AUC $\approx
-0.96$.
+0.96$. That spectral step also rotated each field the wrong way, and it read the
+angle in FFT index units that stretch it by the field's aspect ratio. A synthetic
+1500 by 1300 land whose striae lean $8^\circ$ came out $17.2^\circ$ off vertical.
+The direct search above replaced it in December 2026 (scorer config
+\code{188ce389}). It leaves Hamby-252 where it was and lowers the
+barrel-disjoint $\Cllr$ on the other three studies (Table~\ref{tab:perstudy}).
+The spectral step stays available as \code{orientation="spectral"}, which
+reproduces every figure published under scorer config \code{ea4ddd51}.
 
 \subsection{Pairwise comparison and the land$\times$land matrix}
 \label{sec:aggregate}
@@ -498,8 +510,8 @@ held to the demanding case.
 
 \paragraph{Headline result (Hamby-252, deployed \diagcontrast).}
 Table~\ref{tab:hamby} reports the full Hamby-252 validation. The barrel-disjoint
-test $\Cllr = \num{0.113}\pm\num{0.066}$ (46 same-source / 549 different-source
-comparisons over 10 held-out barrels) with test AUC $\num{1.000}\pm\num{0.001}$ is
+test $\Cllr = \num{0.114}\pm\num{0.084}$ (46 same-source / 549 different-source
+comparisons over 10 held-out barrels) with test AUC $\num{1.000}\pm\num{0.000}$ is
 the number we stand behind: it is measured on barrels the calibration never saw.
 
 \begin{table}[t]
@@ -510,16 +522,16 @@ the number we stand behind: it is measured on barrels the calibration never saw.
     \textbf{Quantity} & \textbf{Value} & \textbf{Notes} \\
     \midrule
     \multicolumn{3}{@{}l}{\emph{In-sample (full Hamby-252, deployed \diagcontrast)}}\\
-    AUC                 & \num{0.999}  & rank separability \\
-    $\Cllr$             & \num{0.077}  & calibration cost (Eq.~\ref{eq:cllr}) \\
-    $\Cllrmin$          & \num{0.032}  & discrimination floor (PAV) \\
-    ECE                 & \num{0.031}  & posterior reliability \\
-    EER                 & \SI{2.1}{\percent} & equal error rate \\
+    AUC                 & \num{1.000}  & rank separability \\
+    $\Cllr$             & \num{0.038}  & calibration cost (Eq.~\ref{eq:cllr}) \\
+    $\Cllrmin$          & \num{0.005}  & discrimination floor (PAV) \\
+    ECE                 & \num{0.024}  & posterior reliability \\
+    EER                 & \SI{0.1}{\percent} & equal error rate \\
     Empirical LR cap    & $|\log_{10}\mathrm{LR}|\approx \num{1.66}$ & Eq.~\ref{eq:elub} \\
     \midrule
     \multicolumn{3}{@{}l}{\emph{Barrel-disjoint test (full-study totals: 10 barrels, 46 KM / 549 KNM)}}\\
-    Test $\Cllr$        & $\num{0.113}\pm\num{0.066}$ & mean $\pm$ SD over folds \\
-    Test AUC            & $\num{1.000}\pm\num{0.001}$ & mean $\pm$ SD over folds \\
+    Test $\Cllr$        & $\num{0.114}\pm\num{0.084}$ & mean $\pm$ SD over folds \\
+    Test AUC            & $\num{1.000}\pm\num{0.000}$ & mean $\pm$ SD over folds \\
     \bottomrule
   \end{tabular}
   \caption{Hamby-252 validation for the deployed \diagcontrast{} scorer. The
@@ -533,10 +545,9 @@ the number we stand behind: it is measured on barrels the calibration never saw.
 \paragraph{Per-study results.} Table~\ref{tab:perstudy} and
 Figure~\ref{fig:cllr} give the barrel-disjoint test $\Cllr$ across all four bullet
 studies, contrasting the deployed \diagcontrast{} with the \diagmean{} baseline.
-The deployed scorer improves the calibration loss on three of the four studies; the
-NBTRD wide-scan sets are visibly harder than the Hamby benchmarks, exactly as one
-would expect, and the fold-to-fold standard deviations are large on the smaller
-sets --- a fact we surface rather than hide (\S\ref{sec:limits}).
+The deployed scorer has the lower $\Cllr$ on three of the four studies, and Hamby-252
+is the exception. Hamby-173 is the hardest set. Its fold-to-fold standard deviation is
+large, and so is Hamby-252's, a fact we surface rather than hide (\S\ref{sec:limits}).
 
 \paragraph{Against the bullet specialist.} The field-standard bullet method ---
 the trained random-forest matchscore of Hare, Hofmann \&
@@ -545,10 +556,11 @@ Carriquiry~\cite{hare2017}, as implemented in
 identical barrel-disjoint fold protocol, reaches $\Cllr = \num{0.064}\pm\num{0.015}$
 on Hamby-252 and $\num{0.171}\pm\num{0.088}$ on PGPD Beretta (AUC
 $\approx\num{1.000}$ on both; \code{data/baselines.json}). The trained specialist
-remains ahead of Verity's untrained \diagcontrast{} ($\num{0.113}$ and
-$\num{0.273}$ respectively), as one would expect --- Verity's contribution on
-bullets is the calibrated, bounded, deployable LR layer, not a better matcher ---
-and the same head-to-head is published on the project site.
+remains ahead of Verity's untrained \diagcontrast{} on Hamby-252 ($\num{0.114}$). On
+PGPD Beretta both separate the barrels completely, and Verity's calibrated $\Cllr$ is
+the lower of the two ($\num{0.078}$). Verity's contribution on bullets is the
+calibrated, bounded, deployable LR layer, not a better matcher. The same head-to-head
+is published on the project site.
 
 \begin{table}[t]
   \centering
@@ -560,16 +572,16 @@ and the same head-to-head is published on the project site.
     \textbf{Study} & \textbf{Barrels} & \textbf{KM / KNM} &
       \textbf{\diagmean} & \textbf{\diagcontrast} \\
     \midrule
-    Hamby-252 (\cite{hamby2009})         & 10 & 46 / 549 & \num{0.121} & \textbf{\num{0.113}} \\
-    PGPD Beretta (NBTRD~\cite{nbtrd2020})& 10 & 30 / 405 & \num{0.299} & \textbf{\num{0.273}} \\
-    Phoenix Ruger (NBTRD~\cite{nbtrd2020})& 8 & 24 / 252 & \textbf{\num{0.252}} & \num{0.354} \\
-    Hamby-173 (\cite{hamby2009})         & 10 & 46 / 549 & \num{0.456} & \textbf{\num{0.338}} \\
+    Hamby-252 (\cite{hamby2009})         & 10 & 46 / 549 & \textbf{\num{0.075}} & \num{0.114} \\
+    PGPD Beretta (NBTRD~\cite{nbtrd2020})& 10 & 30 / 405 & \num{0.079} & \textbf{\num{0.078}} \\
+    Phoenix Ruger (NBTRD~\cite{nbtrd2020})& 8 & 24 / 252 & \num{0.134} & \textbf{\num{0.118}} \\
+    Hamby-173 (\cite{hamby2009})         & 10 & 46 / 549 & \num{0.392} & \textbf{\num{0.287}} \\
     \bottomrule
   \end{tabular}
   \caption{Barrel-disjoint test $\Cllr$ per study (lower is better); \textbf{bold}
-    marks the better scorer. The deployed \diagcontrast{} wins on three of four;
-    Phoenix Ruger is the exception. AUCs (\diagcontrast): Hamby-252 \num{1.000},
-    PGPD Beretta \num{0.999}, Phoenix Ruger \num{0.972}, Hamby-173 \num{0.971}.
+    marks the better scorer. The deployed \diagcontrast{} wins on three of four, and
+    Hamby-252 is the exception. AUCs (\diagcontrast): Hamby-252 \num{1.000},
+    PGPD Beretta \num{1.000}, Phoenix Ruger \num{1.000}, Hamby-173 \num{0.996}.
     Per-fold SDs are shown in Figure~\ref{fig:cllr}.}
   \label{tab:perstudy}
 \end{table}
@@ -579,8 +591,8 @@ and the same head-to-head is published on the project site.
   \includegraphics[width=0.78\linewidth]{fig_cllr_by_study.pdf}
   \caption{Barrel-disjoint test $\Cllr$ per study, baseline (\diagmean) vs deployed
     (\diagcontrast); error bars are the cross-fold standard deviation. Generated
-    from \code{data/ablation.json}. The wide error bars on the smaller NBTRD sets
-    are the honest signature of limited source-disjoint data.}
+    from \code{data/ablation.json}. The wide error bars on Hamby-173 and Hamby-252
+    are the signature of limited source-disjoint data.}
   \label{fig:cllr}
 \end{figure}
 
@@ -591,16 +603,20 @@ not assumed. We ran a barrel-disjoint ablation over the candidate scalars derive
 from the CCF matrix --- the \diagmean{} baseline, \diagcontrast{}, the offset
 margin, lag coherence, the weakest diagonal land --- and two multivariate fusions
 of those features (a standardized logistic, and an isotonic fusion). The result is
-a genuine rigor highlight, and it cuts against the reflex to add model capacity:
+a genuine rigor highlight, and it cuts against the reflex to add model capacity.
+We reran it when the orientation step changed (\S\ref{sec:region}), and the choice
+held.
 
 \begin{itemize}
-  \item \diagcontrast{} beats the multivariate logistic fusion on three of the four
-        studies, and has the lowest \emph{mean} barrel-disjoint $\Cllr$ across
-        studies (Figure~\ref{fig:scorer}, Table~\ref{tab:scorer});
-  \item the isotonic fusion --- the most flexible option --- \emph{overfits}: it has
-        the worst mean source-disjoint $\Cllr$, despite the strongest in-sample
-        discrimination;
-  \item so the simple, single-number, fully interpretable \diagcontrast{} is the
+  \item \diagcontrast{} has the lowest \emph{mean} barrel-disjoint $\Cllr$ across
+        studies, \num{0.149} against \num{0.161} for the logistic fusion
+        (Figure~\ref{fig:scorer}, Table~\ref{tab:scorer}). The logistic fusion is
+        lower on Hamby-252 and Phoenix, the two tie on PGPD, and the lower mean of
+        \diagcontrast{} comes from Hamby-173.
+  \item The isotonic fusion, the most flexible option, has the lowest $\Cllr$ on
+        Hamby-252 and the highest on Hamby-173. It does not carry from one study to
+        the next.
+  \item So the simple, single-number, fully interpretable \diagcontrast{} is the
         deployed scorer. A multivariate fusion remains available as an opt-in
         research path with two or three inspectable coefficients --- but it is not
         the default, because the data did not justify it.
@@ -613,16 +629,16 @@ a genuine rigor highlight, and it cuts against the reflex to add model capacity:
     \toprule
     \textbf{Scorer} & \textbf{Hamby-252} & \textbf{PGPD} & \textbf{Phoenix} & \textbf{Hamby-173} \\
     \midrule
-    \diagmean{} (Phase-1)     & \num{0.121} & \num{0.299} & \num{0.252} & \num{0.456} \\
-    \diagcontrast{} (deployed) & \num{0.113} & \num{0.273} & \num{0.354} & \num{0.338} \\
-    fusion (logistic)         & \num{0.127} & \num{0.298} & \num{0.231} & \num{0.456} \\
-    fusion (isotonic)         & \num{0.110} & \num{0.294} & \num{0.273} & \num{0.531} \\
+    \diagmean{} (Phase-1)     & \num{0.075} & \num{0.079} & \num{0.134} & \num{0.392} \\
+    \diagcontrast{} (deployed) & \num{0.114} & \num{0.078} & \num{0.118} & \num{0.287} \\
+    fusion (logistic)         & \num{0.079} & \num{0.078} & \num{0.102} & \num{0.386} \\
+    fusion (isotonic)         & \num{0.053} & \num{0.078} & \num{0.104} & \num{0.433} \\
     \bottomrule
   \end{tabular}
   \caption{Barrel-disjoint test $\Cllr$ by scorer and study (from
     \code{data/ablation.json}). \diagcontrast{} has the lowest cross-study mean
-    (Fig.~\ref{fig:scorer}); the isotonic fusion's strong fit does not survive the
-    source-disjoint split.}
+    (Fig.~\ref{fig:scorer}). The fusions win on Hamby-252 and Phoenix and lose on
+    Hamby-173.}
   \label{tab:scorer}
 \end{table}
 
@@ -630,17 +646,17 @@ a genuine rigor highlight, and it cuts against the reflex to add model capacity:
   \centering
   \includegraphics[width=0.72\linewidth]{fig_scorer_selection.pdf}
   \caption{Mean barrel-disjoint $\Cllr$ across the four bullet studies for each
-    candidate scorer. \diagcontrast{} (deployed) is lowest; adding fusion capacity
-    does not help on source-disjoint data, and the isotonic fusion is worst.}
+    candidate scorer. \diagcontrast{} (deployed) is lowest. Adding fusion capacity
+    does not lower the mean on source-disjoint data.}
   \label{fig:scorer}
 \end{figure}
 
 \paragraph{The pooled deployed reference.} For interactive use the deployed API
 ships a pooled striated reference of $n_{\text{KM}}=146$ same-source and
 $n_{\text{KNM}}=1755$ different-source land comparisons; on it the fitted system
-reaches AUC $\approx \num{0.984}$, $\Cllr \approx \num{0.193}$, and
-$\Cllrmin \approx \num{0.168}$ (pooling the four studies, including the harder
-NBTRD sets, raises this above the per-study figures). This is an
+reaches AUC $\approx \num{0.999}$, $\Cllr \approx \num{0.076}$, and
+$\Cllrmin \approx \num{0.042}$. Pooling the four studies, including the harder
+Hamby-173 set, raises this above the Hamby-252 in-sample figure. This is an
 \emph{in-sample} characterization of the bundled calibration and is labelled as
 such; it is not a generalization claim. The generalization claims are the
 barrel-disjoint numbers above.
@@ -661,7 +677,7 @@ measured by a re-lockable harness (\S\ref{sec:platform}).
     \toprule
     \textbf{Reduction (modality)} & \textbf{Reference} & \textbf{Src-disjoint $\Cllr$} & \textbf{AUC} & \textbf{Baseline / specialist} \\
     \midrule
-    Bullet lands (1-D striae)   & pooled, 4 studies   & $\num{0.186}\pm\num{0.126}$ & \num{0.989} & bulletxtrctr \num{0.064}; Hamby-252 alone \num{0.113} \\
+    Bullet lands (1-D striae)   & pooled, 4 studies   & $\num{0.095}\pm\num{0.092}$ & \num{0.999} & bulletxtrctr \num{0.064}; Hamby-252 alone \num{0.114} \\
     Cartridge breech (2-D)      & Fadul, 10 slides    & $\num{0.385}\pm\num{0.187}$ & \num{0.991} & cmcR \num{0.194}; areal \num{0.529} \\
     Screwdriver toolmark (1-D)  & \code{tmaRks}, 56 edges & $\num{0.328}\pm\num{0.050}$ & \num{0.957} & global align \num{0.447} \\
     \bottomrule
@@ -669,7 +685,7 @@ measured by a re-lockable harness (\S\ref{sec:platform}).
   \caption{The CMR table, \emph{demonstrated}: one scorer configuration (shared config
     hash) reduced to each modality and validated source-disjoint ($\Cllr$ lower is
     better; mean $\pm$ SD over folds). Bullets are the pooled four-study reference
-    (Hamby-252 alone is \num{0.113}); cartridges and toolmarks are their full sets. CMR
+    (Hamby-252 alone is \num{0.114}); cartridges and toolmarks are their full sets. CMR
     matches or approaches the field-standard specialist in each case, and on toolmarks
     \emph{beats} the same-pipeline global baseline. From \code{data/cmr\_table.json} and
     \code{data/baselines.json}.}
@@ -718,10 +734,10 @@ evidence the unification is not firearm-specific. (On the much smaller Ames Lab 
 tools; with so few tools and replicates, that set is a weak benchmark for \emph{any}
 method, which is why we report \code{tmaRks} as the primary toolmark benchmark.)
 
-\paragraph{Reading these numbers.} The cross-modality $\Cllr$ values are larger than
-Hamby-252's \num{0.113}, as they should be: cartridges and toolmarks have far fewer
-sources (ten slides; the cross-edge toolmark task is genuinely hard), and the pooled
-bullet reference mixes the harder NBTRD sets. The claim is not that every modality is as
+\paragraph{Reading these numbers.} The cartridge and toolmark $\Cllr$ values are
+larger than the bullet figures, as they should be. Cartridges and toolmarks have far
+fewer sources (ten slides), and the cross-edge toolmark task is genuinely hard. The
+claim is not that every modality is as
 strong as the best bullet study; it is that \emph{one calibrated algorithm, validated
 source-disjoint, matches or approaches the field-standard method in each of the three
 reductions of Table~\ref{tab:cmr}} --- Chumbley-style counting on toolmarks, CMC-style
@@ -737,9 +753,11 @@ We would rather state the boundaries plainly than have a reviewer find them.
 \begin{itemize}
   \item \textbf{Model selection used the validation studies; no untouched
         confirmation set exists yet.} The deployed scorer (\diagcontrast), the
-        FFT orientation front-end (\S\ref{sec:region}), and the filter cutoffs
+        orientation front-end (\S\ref{sec:region}), and the filter cutoffs
         were chosen by barrel-disjoint ablations on the \emph{same} four bullet
-        studies reported in \S\ref{sec:validation}. Each fold is honest --- the
+        studies reported in \S\ref{sec:validation}. The December 2026 switch to the
+        lean search was also judged on those four studies and the \code{bullets-v1}
+        split. Each fold is honest --- the
         calibration never sees a held-out source --- but repeated evaluation
         against the same source-disjoint splits during development means the
         headline numbers are best read as \emph{development-set performance under
