@@ -134,23 +134,33 @@ def bullet_features_dict(cmp) -> dict:
     }
 
 
+def _axis_lean(found: dict | None) -> dict:
+    return {} if found is None else {"axis": int(found["axis"]), "lean": float(found["lean_deg"])}
+
+
 def striated_bullet_intermediates(
     surfaces_a: list[Surface],
     surfaces_b: list[Surface],
     include: set[str],
     *,
     single_land_reference: tuple[np.ndarray, np.ndarray, str] | None = None,
+    bullet_orientation: dict | None = None,
 ) -> dict:
     """Intermediates for a bullet pair: structure features + the land×land CCF
     matrix (``features``), per-land evidence on the winning diagonal (``perland``,
     diagnostic — not the reportable aggregate), and the full pipeline trace for the
-    best-matching land of each bullet (``trace``)."""
+    best-matching land of each bullet (``trace``). ``bullet_orientation`` is the
+    comparison's provenance entry of that name. When given, each bullet keeps the lean
+    the comparison found instead of searching for it again."""
     if not (include & {"features", "perland", "trace"}):
         return {}
     # Oriented the way compare_bullets orients them, so the signatures match the score.
     kw = {"lambda_s": _LAMBDA_S, "lambda_c": _LAMBDA_C, "orientation": _ORIENTATION}
-    traces_a = bullet_traces(surfaces_a, **kw)
-    traces_b = bullet_traces(surfaces_b, **kw)
+    found = bullet_orientation or {}
+    traces_a, traces_b = (
+        bullet_traces(surfaces, **kw, **_axis_lean(found.get(side)))
+        for side, surfaces in (("a", surfaces_a), ("b", surfaces_b))
+    )
     sigs_a = [t.signature for t in traces_a]
     sigs_b = [t.signature for t in traces_b]
     cmp = bullet_comparison(sigs_a, sigs_b)

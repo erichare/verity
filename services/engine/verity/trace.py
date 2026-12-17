@@ -77,6 +77,20 @@ def land_trace(
     Under the search orientation ``axis`` and ``lean`` fix the orientation instead of
     detecting it, which is how :func:`bullet_traces` applies a bullet's consensus."""
     z, w = _bandpassed(surface, lambda_s, lambda_c, degree)
+    return _trace(surface, z, w, keep=keep, orientation=orientation, axis=axis, lean=lean)
+
+
+def _trace(
+    surface: Surface,
+    z: np.ndarray,
+    w: np.ndarray,
+    *,
+    keep: float,
+    orientation: str,
+    axis: int | None,
+    lean: float | None,
+) -> LandTrace:
+    """:func:`land_trace` from the land's bandpassed ``(z, w)``."""
     if orientation == "search":
         # The search reports a lean from the striae axis, so the axis is needed here too.
         if axis is None:
@@ -88,7 +102,9 @@ def land_trace(
         )
         angle = 90.0 - tilt if axis == 0 else tilt
     else:
-        zr, wr, prof, (lo, hi), tilt = extract_region(z, w, keep=keep, orientation=orientation)
+        zr, wr, prof, (lo, hi), tilt = extract_region(
+            z, w, keep=keep, orientation=orientation, axis=axis, lean=lean
+        )
         angle = 90.0 - tilt  # extract_region rotated by 90 - striae_angle
     return LandTrace(
         raw=surface.heights,
@@ -123,14 +139,25 @@ def bullet_traces(
     degree: int = 2,
     keep: float = DEFAULT_KEEP,
     orientation: str = DEFAULT_ORIENTATION,
+    axis: int | None = None,
+    lean: float | None = None,
 ) -> list[LandTrace]:
     """:func:`land_trace` for every land of a bullet, oriented the way
     :func:`verity.compare_bullets` orients them. Under the search orientation all lands
     share one consensus lean (:func:`verity.region.bullet_orientation`), so each
-    ``signature`` matches what the bullet comparison scores."""
+    ``signature`` matches what the bullet comparison scores. Pass the ``axis`` and
+    ``lean`` a bullet comparison already found (its provenance records them) to skip
+    the search."""
+    if (axis is None) != (lean is None):
+        raise ValueError("pass both axis and lean, or neither")
     kw = {"lambda_s": lambda_s, "lambda_c": lambda_c, "degree": degree, "keep": keep}
     if orientation != "search":
-        return [land_trace(s, orientation=orientation, **kw) for s in surfaces]
+        kw.update(orientation=orientation, axis=axis, lean=lean)  # spectral refuses axis and lean
+        return [land_trace(s, **kw) for s in surfaces]
     fields = [_bandpassed(s, lambda_s, lambda_c, degree) for s in surfaces]
-    axis, lean = bullet_orientation(fields, keep=keep)
-    return [land_trace(s, orientation="search", axis=axis, lean=lean, **kw) for s in surfaces]
+    if lean is None:
+        axis, lean = bullet_orientation(fields, keep=keep)
+    return [
+        _trace(s, z, w, keep=keep, orientation="search", axis=axis, lean=lean)
+        for s, (z, w) in zip(surfaces, fields, strict=True)
+    ]

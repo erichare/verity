@@ -7,7 +7,7 @@ import pytest
 from scipy.ndimage import gaussian_filter1d
 
 from verity import Surface, bullet_signatures, bullet_traces, land_trace, striation_signature
-from verity.compare import compare_bullets, comparison_score
+from verity.compare import _bullet_fields, compare_bullets, comparison_score
 from verity.decision import DEFAULT_SCORER_CONFIG, ScorerConfig
 from verity.region import (
     bullet_orientation,
@@ -34,7 +34,7 @@ def _corr(a: np.ndarray, b: np.ndarray) -> float:
     return float(np.corrcoef(a[ok], b[ok])[0, 1])
 
 
-@pytest.mark.parametrize("lean", [-8.0, 0.0, 5.5, 12.0])
+@pytest.mark.parametrize("lean", [-13.4, -8.0, 0.0, 2.6, 5.5, 12.0, 14.6])
 def test_search_recovers_lean_and_profile(lean):
     z, profile = _leaning(320, 260, lean)
     w = np.ones_like(z)
@@ -166,3 +166,45 @@ def test_toolmark_scoring_ignores_the_orientation():
     spectral = ScorerConfig(orientation="spectral")
     searched = comparison_score(a, b, domain="toolmark")
     assert searched == comparison_score(a, b, domain="toolmark", config=spectral)
+
+
+def test_small_land_skips_the_binned_pass():
+    z, _ = _leaning(60, 140, -4.3)  # under 128 rows, so no binned pass
+    found, _ = striae_lean(z, np.ones_like(z))
+    assert abs(found + 4.3) <= 0.1
+
+
+def test_traces_reuse_the_lean_the_bullet_comparison_found(monkeypatch):
+    import verity.region
+    import verity.trace
+
+    lands = [_leaning(240, 220, 6.0 + d, seed=i)[0] for i, d in enumerate([-0.4, 0.0, 0.5])]
+    bullet = [Surface(heights=z, dx=1e-6, dy=1e-6) for z in lands]
+    report = compare_bullets(
+        bullet,
+        bullet,
+        reference_scores=np.r_[np.full(20, 0.6), np.full(60, 0.05)],
+        reference_labels=np.r_[np.ones(20), np.zeros(60)],
+        reference_name="synthetic",
+    )
+    found = report.provenance["bullet_orientation"]["a"]
+    assert found == report.provenance["bullet_orientation"]["b"]
+    scored = [sig for sig, _ in _bullet_fields(bullet, DEFAULT_SCORER_CONFIG)]
+
+    def no_search(*args, **kwargs):
+        raise AssertionError("the lean was searched again")
+
+    monkeypatch.setattr(verity.region, "striae_lean", no_search)
+    monkeypatch.setattr(verity.trace, "striae_lean", no_search)
+    cfg = DEFAULT_SCORER_CONFIG
+    traces = bullet_traces(
+        bullet,
+        lambda_s=cfg.lambda_s,
+        lambda_c=cfg.lambda_c,
+        axis=found["axis"],
+        lean=found["lean_deg"],
+    )
+    for trace, sig in zip(traces, scored, strict=True):
+        np.testing.assert_array_equal(trace.signature, sig)
+    with pytest.raises(ValueError):
+        bullet_traces(bullet, lean=found["lean_deg"])

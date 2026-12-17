@@ -65,6 +65,22 @@ def test_striated_bullet_intermediates_features_and_trace():
     assert "per_land" in out and len(out["per_land"]["lands"]) == 4
 
 
+def test_bullet_intermediates_reuse_the_comparison_lean(monkeypatch):
+    import verity.region
+    import verity.trace
+
+    a = [_striated_surface(i) for i in range(3)]
+    found = {"a": {"axis": 0, "lean_deg": 1.25}, "b": {"axis": 0, "lean_deg": -0.5}}
+
+    def no_search(*args, **kwargs):
+        raise AssertionError("the lean was searched again")
+
+    monkeypatch.setattr(verity.region, "striae_lean", no_search)
+    monkeypatch.setattr(verity.trace, "striae_lean", no_search)
+    out = striated_bullet_intermediates(a, a, {"trace"}, bullet_orientation=found)
+    assert out["trace"]["a"]["tilt_deg"] == 1.25 and out["trace"]["b"]["tilt_deg"] == -0.5
+
+
 def test_v1_scope_endpoint_rejects_unknown_domain():
     r = client.post(
         "/v1/scope",

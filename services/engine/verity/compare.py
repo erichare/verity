@@ -100,23 +100,35 @@ def _land_fields(surface: Surface, cfg: ScorerConfig, **orient) -> tuple[np.ndar
     the 2-D oriented+cropped striae field to render the matched striae on. ``orient``
     passes ``orientation``, ``axis`` and ``lean`` through to :func:`extract_region`.
     The orientation defaults to the config's."""
-    z, w = _bandpassed(surface, cfg)
     orient.setdefault("orientation", cfg.orientation)
+    return _region_fields(*_bandpassed(surface, cfg), **orient)
+
+
+def _region_fields(z: np.ndarray, w: np.ndarray, **orient) -> tuple[np.ndarray, np.ndarray]:
+    """:func:`_land_fields` from a land already bandpassed."""
     zr, _wr, prof, (lo, hi), _tilt = extract_region(z, w, keep=DEFAULT_KEEP, **orient)
     return prof[lo:hi], zr[:, lo:hi]
+
+
+def _oriented_bullet_fields(
+    surfaces: list[Surface], cfg: ScorerConfig
+) -> tuple[list[tuple[np.ndarray, np.ndarray]], tuple[int, float] | None]:
+    """:func:`_land_fields` for every land of a bullet, and the bullet's ``(axis, lean)``.
+    Under the default ``orientation="search"`` all lands share one consensus lean. The
+    spectral orientation handles each land on its own and returns ``None`` for it."""
+    if cfg.orientation != "search":
+        return [_land_fields(s, cfg, orientation=cfg.orientation) for s in surfaces], None
+    bands = [_bandpassed(s, cfg) for s in surfaces]
+    axis, lean = bullet_orientation(bands, keep=DEFAULT_KEEP)
+    fields = [_region_fields(z, w, orientation="search", axis=axis, lean=lean) for z, w in bands]
+    return fields, (axis, lean)
 
 
 def _bullet_fields(
     surfaces: list[Surface], cfg: ScorerConfig
 ) -> list[tuple[np.ndarray, np.ndarray]]:
-    """:func:`_land_fields` for every land of a bullet. Under the default
-    ``orientation="search"`` all of them share one consensus lean. The spectral
-    orientation handles each land on its own."""
-    orientation = cfg.orientation
-    if orientation != "search":
-        return [_land_fields(s, cfg, orientation=orientation) for s in surfaces]
-    axis, lean = bullet_orientation([_bandpassed(s, cfg) for s in surfaces], keep=DEFAULT_KEEP)
-    return [_land_fields(s, cfg, orientation="search", axis=axis, lean=lean) for s in surfaces]
+    """:func:`_oriented_bullet_fields` without the orientation."""
+    return _oriented_bullet_fields(surfaces, cfg)[0]
 
 
 def comparison_score(
@@ -260,11 +272,13 @@ def compare_bullets_with_previews(
 
     The config's ``orientation`` decides how the lands are straightened. The default
     ``"search"`` gives each bullet's lands one consensus striae lean
-    (:func:`verity.region.bullet_orientation`). The report's provenance records it."""
+    (:func:`verity.region.bullet_orientation`). The report's provenance records the
+    orientation and, under the search, each bullet's ``axis`` and ``lean_deg`` in
+    ``bullet_orientation``, which :func:`verity.bullet_traces` takes to skip the search."""
     scorer = scorer or ContrastScorer()
     cfg = config or DEFAULT_SCORER_CONFIG
-    fields_a = _bullet_fields(surfaces_a, cfg)
-    fields_b = _bullet_fields(surfaces_b, cfg)
+    fields_a, orient_a = _oriented_bullet_fields(surfaces_a, cfg)
+    fields_b, orient_b = _oriented_bullet_fields(surfaces_b, cfg)
     sigs_a = [f[0] for f in fields_a]
     sigs_b = [f[0] for f in fields_b]
 
@@ -306,12 +320,23 @@ def compare_bullets_with_previews(
             "n_lands_a": len(sigs_a),
             "n_lands_b": len(sigs_b),
             "orientation": cfg.orientation,
+            **_orientation_provenance(orient_a, orient_b),
             **best,
             **(provenance or {}),
         },
         ci_clusters=cluster_ids,
     )
     return report, previews
+
+
+def _orientation_provenance(a: tuple[int, float] | None, b: tuple[int, float] | None) -> dict:
+    if a is None or b is None:
+        return {}
+    return {
+        "bullet_orientation": {
+            side: {"axis": axis, "lean_deg": lean} for side, (axis, lean) in (("a", a), ("b", b))
+        }
+    }
 
 
 def compare_bullets(

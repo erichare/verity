@@ -861,7 +861,11 @@ def _compute_report(
     if domain == "striated" and len(surfaces_a) > 1 and len(surfaces_b) > 1:
         resp.update(
             striated_bullet_intermediates(
-                surfaces_a, surfaces_b, include, single_land_reference=load_striated_single_land()
+                surfaces_a,
+                surfaces_b,
+                include,
+                single_land_reference=load_striated_single_land(),
+                bullet_orientation=report.provenance.get("bullet_orientation"),
             )
         )
     elif domain == "striated" and "trace" in include:
