@@ -523,9 +523,11 @@ export default function DocsPage() {
                 <Endpoint method="POST" path="/v1/artifacts">
                   Upload a scan → a surface handle (the graph entry point).
                 </Endpoint>
-                <Endpoint method="POST" path="/v1/steps/{preprocess,signature,areal-signature,align,features}">
+                <Endpoint method="POST" path="/v1/steps/{preprocess,signature,bullet-signature,areal-signature,align,features}">
                   Each wraps one engine step, taking its inputs as content handles and returning the
-                  output handle + provenance.
+                  output handle + provenance. A bullet&rsquo;s lands share one striae lean, so make
+                  each side of a bullet comparison with one{" "}
+                  <code className="font-mono text-xs">bullet-signature</code> call.
                 </Endpoint>
                 <Endpoint method="GET" path="/v1/artifacts/{handle}">
                   The intermediate&rsquo;s record (kind + provenance); add{" "}

@@ -16,7 +16,7 @@ import numpy as np
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 
-from verity import align_1d, land_trace
+from verity import align_1d, bullet_traces, land_trace
 from verity.aggregate import bullet_comparison
 from verity.areal import areal_signature
 from verity.decision import DEFAULT_SCORER_CONFIG, ScoreLRModel
@@ -180,8 +180,9 @@ def step_signature(surface: str = Form(...)) -> dict:
     """The full striated pipeline for one land — form removal, roughness isolation,
     striae orientation, groove crop — to the 1-D across-striae signature. The
     orientation is the deployed one, a lean search on this land alone. A bullet
-    comparison gives all lands of a bullet one consensus lean instead, so its
-    `include=trace` can differ slightly from this land on its own."""
+    comparison gives all lands of a bullet one consensus lean instead, so for a bullet
+    use `/v1/steps/bullet-signature`, whose signatures are the ones the calibrated bullet
+    score is built from."""
     s = _surface_or_400(surface)
     trace = land_trace(s, lambda_s=_LAMBDA_S, lambda_c=_LAMBDA_C, orientation=_ORIENTATION)
     art = STORE.put_array(
@@ -207,6 +208,60 @@ def step_signature(surface: str = Form(...)) -> dict:
         },
     )
     return {**art.summary(), "preview": trace_dict(trace)}
+
+
+@steps.post(
+    "/steps/bullet-signature",
+    tags=["v1"],
+    summary="A bullet's land signatures under one shared orientation",
+)
+def step_bullet_signature(surfaces: str = Form(...)) -> dict:
+    """The striated pipeline for every land of one bullet (comma-separated surface
+    handles, in land order), with the bullet's lands sharing one striae lean: the median
+    of their own lean searches, as `/v1/compare`, `compare_bullets` and the
+    `bullet_pooled` reference orient them. Pass the returned handles to
+    `/v1/steps/features`; a score built from them is the one the bullet reference
+    calibrates. Each signature depends on every land of the bullet, so each records all
+    the input handles."""
+    handles = _handle_list(surfaces)
+    if not handles:
+        raise HTTPException(status_code=400, detail="provide ≥1 surface handle")
+    lands = [_surface_or_400(h) for h in handles]
+    traces = bullet_traces(lands, lambda_s=_LAMBDA_S, lambda_c=_LAMBDA_C, orientation=_ORIENTATION)
+    params = {
+        "lambda_s": _LAMBDA_S,
+        "lambda_c": _LAMBDA_C,
+        "orient": True,
+        "orientation": _ORIENTATION,
+        "keep": 0.5,
+    }
+    out = []
+    for land, trace in enumerate(traces):
+        art = STORE.put_array(
+            trace.signature,
+            kind="signature.1d",
+            meta={
+                "length": int(trace.signature.size),
+                "land": land,
+                "tilt_deg": round(float(trace.tilt_deg), 3),
+                "striae_angle_deg": round(float(trace.striae_angle_deg), 3),
+            },
+            produced_by={
+                "step": "bullet-signature",
+                "code": "verity.trace.bullet_traces",
+                "params": params,
+                "inputs": handles,
+                "engine_version": engine_version(),
+            },
+        )
+        out.append({**art.summary(), "preview": trace_dict(trace)})
+    return {
+        "step": "bullet-signature",
+        "orientation": _ORIENTATION,
+        "signatures": out,
+        "handles": [s["handle"] for s in out],
+        "engine_version": engine_version(),
+    }
 
 
 @steps.post("/steps/areal-signature", tags=["v1"], summary="Impressed 2-D areal signature")
@@ -262,13 +317,35 @@ def step_features(a: str = Form(...), b: str = Form(...)) -> dict:
     cmp = bullet_comparison(sigs_a, sigs_b)
     if cmp is None:
         raise HTTPException(status_code=400, detail="could not form a land×land comparison")
-    return {
+    shared = all(_one_bullet(hs) for hs in (handles_a, handles_b))
+    out = {
         "step": "features",
         "code": "verity.aggregate.bullet_comparison",
         "inputs": {"a": handles_a, "b": handles_b},
         "features": bullet_features_dict(cmp),
+        "shared_lean": shared,
+        # The config to declare to /v1/steps/calibrate. Withheld when a side's lands do not
+        # share one lean, since then the score is not the calibrated bullet scorer's.
+        "scorer_config_hash": DEFAULT_SCORER_CONFIG.config_hash if shared else None,
         "engine_version": engine_version(),
     }
+    if not shared:
+        out["note"] = (
+            "At least one side's lands do not share one striae lean, so diag_contrast here "
+            "is not the score the bullet reference calibrates. Make each side with one "
+            "/v1/steps/bullet-signature call."
+        )
+    return out
+
+
+def _one_bullet(handles: list[str]) -> bool:
+    """Whether a side's signatures were oriented the way the bullet scorer orients them:
+    under one shared striae lean and axis, as one `bullet-signature` call gives them, or
+    under an orientation that has no bullet consensus."""
+    arts = [STORE.get(h) for h in handles]
+    if all(a.produced_by.get("params", {}).get("orientation") == "spectral" for a in arts):
+        return True
+    return len({(a.meta.get("tilt_deg"), a.meta.get("striae_angle_deg")) for a in arts}) == 1
 
 
 _CALIBRATE_REASON = (
@@ -299,7 +376,9 @@ def step_calibrate(
     matches, the LR is emitted with `config_verified: true`; if omitted, the LR is emitted
     with `config_verified: false` (the deployed pipeline uses the matching config, so the
     common case is sound, but the caller hasn't proven it). The bullet score to pass here
-    is `features.diag_contrast`; the impressed score is the CMR-2D count."""
+    is `features.diag_contrast`, with `features.scorer_config_hash` as the declared config;
+    that hash is null unless each side came from one `/v1/steps/bullet-signature` call.
+    The impressed score is the CMR-2D count."""
     try:
         bundle = load_reference_by_id(reference)
     except KeyError as exc:

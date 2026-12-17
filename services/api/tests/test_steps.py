@@ -14,6 +14,8 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
+from verity import bullet_traces
+from verity.decision import DEFAULT_SCORER_CONFIG
 from verity.surface import Surface
 from verity_api.artifacts import STORE, ArtifactStore
 from verity_api.decode import engine_version
@@ -139,6 +141,44 @@ def test_signature_align_features_chain():
     assert ft.status_code == 200
     feats = ft.json()["features"]
     assert "diag_contrast" in feats and len(feats["land_ccf_matrix"]) == 4
+
+
+def _leaning_surface(lean: float, seed: int, ny: int = 240, nx: int = 220) -> Surface:
+    """Striae down the rows, drifting toward higher columns at ``lean`` degrees."""
+    rng = np.random.default_rng(seed)
+    base = np.convolve(rng.normal(size=3 * nx), np.ones(5) / 5, mode="same")
+    yy, xx = np.mgrid[0:ny, 0:nx].astype(float)
+    pos = xx - np.tan(np.radians(lean)) * (yy - (ny - 1) / 2.0) + nx
+    z = np.interp(pos, np.arange(base.size), base) + 0.05 * rng.normal(size=(ny, nx))
+    return Surface(heights=z * 1e-6, dx=1.5e-6, dy=1.5e-6)
+
+
+def test_bullet_signature_step_orients_a_bullet_together():
+    lands = [_leaning_surface(a, seed=i) for i, a in enumerate((4.0, 6.0, 8.5))]
+    handles = [_store_surface(s).handle for s in lands]
+    body = client.post("/v1/steps/bullet-signature", data={"surfaces": ",".join(handles)})
+    assert body.status_code == 200
+    bullet = body.json()["handles"]
+    assert len({s["meta"]["tilt_deg"] for s in body.json()["signatures"]}) == 1
+    cfg = DEFAULT_SCORER_CONFIG
+    expected = bullet_traces(lands, lambda_s=cfg.lambda_s, lambda_c=cfg.lambda_c)
+    for h, trace in zip(bullet, expected, strict=True):
+        np.testing.assert_array_equal(STORE.array(h), trace.signature)
+
+    together = {"a": ",".join(bullet), "b": ",".join(bullet)}
+    good = client.post("/v1/steps/features", data=together).json()
+    assert good["shared_lean"] and good["scorer_config_hash"] == cfg.config_hash
+    assert "note" not in good
+
+    # Lands searched one by one keep their own leans, so the score is not the bullet
+    # scorer's and features withholds the config hash for calibrate.
+    one_by_one = [client.post("/v1/steps/signature", data={"surface": h}).json() for h in handles]
+    assert len({s["meta"]["tilt_deg"] for s in one_by_one}) > 1
+    apart = {"a": ",".join(s["handle"] for s in one_by_one), "b": ",".join(bullet)}
+    bad = client.post("/v1/steps/features", data=apart).json()
+    assert not bad["shared_lean"] and bad["scorer_config_hash"] is None and "note" in bad
+
+    assert client.post("/v1/steps/bullet-signature", data={"surfaces": " , "}).status_code == 400
 
 
 def test_preprocess_step_and_bad_cutoffs():

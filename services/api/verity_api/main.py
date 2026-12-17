@@ -182,10 +182,11 @@ calibration references (`/v1/references`).
 
 Every pipeline stage is also **independently addressable** as a content-hashed artifact
 graph: `POST /v1/artifacts` a scan for a surface handle, then chain
-`/v1/steps/{preprocess,signature,areal-signature,align,features}` by handle — each
-intermediate fetchable at `/v1/artifacts/{handle}` — and `/v1/steps/calibrate` maps a
-score to a bounded LR behind the calibration firewall (it refuses to calibrate a score
-whose scorer-config hash doesn't match the reference's).
+`/v1/steps/{preprocess,signature,bullet-signature,areal-signature,align,features}` by
+handle — each intermediate fetchable at `/v1/artifacts/{handle}` — and `/v1/steps/calibrate`
+maps a score to a bounded LR behind the calibration firewall (it refuses to calibrate a score
+whose scorer-config hash doesn't match the reference's). A bullet's lands share one striae
+lean, so build each side of a bullet comparison with one `bullet-signature` call.
 
 For AI agents, the same calibrated tools are served over **MCP** (Model Context Protocol)
 at **`/mcp`** — streamable HTTP, stateless — exposing `compare_marks`, `detect_mark_type`,
@@ -335,6 +336,7 @@ _RATE_LIMITED_PATHS = frozenset(
         "/v1/artifacts",
         "/v1/steps/preprocess",
         "/v1/steps/signature",
+        "/v1/steps/bullet-signature",
         "/v1/steps/areal-signature",
         "/v1/steps/align",
         "/v1/steps/features",
