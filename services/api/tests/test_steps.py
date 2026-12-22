@@ -8,6 +8,7 @@ areal path gated on the Fadul cache.
 from __future__ import annotations
 
 import io
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -17,6 +18,7 @@ from fastapi.testclient import TestClient
 from verity import bullet_traces
 from verity.decision import DEFAULT_SCORER_CONFIG
 from verity.surface import Surface
+from verity_api import limits, steps
 from verity_api.artifacts import STORE, ArtifactStore
 from verity_api.decode import engine_version
 from verity_api.main import app
@@ -179,6 +181,64 @@ def test_bullet_signature_step_orients_a_bullet_together():
     assert not bad["shared_lean"] and bad["scorer_config_hash"] is None and "note" in bad
 
     assert client.post("/v1/steps/bullet-signature", data={"surfaces": " , "}).status_code == 400
+
+
+def _features(a: list[str], b: list[str]) -> dict:
+    return client.post("/v1/steps/features", data={"a": ",".join(a), "b": ",".join(b)}).json()
+
+
+def test_features_certifies_only_all_lands_of_a_bullet():
+    # The four lands share a lean near 0, but the first two on their own share one near -6.
+    lands = [_leaning_surface(a, seed=i) for i, a in enumerate((-8.0, -4.0, 4.0, 8.0))]
+    surfaces = [_store_surface(s).handle for s in lands]
+
+    def bullet(handles):
+        body = client.post("/v1/steps/bullet-signature", data={"surfaces": ",".join(handles)})
+        return body.json()["handles"]
+
+    whole, half = bullet(surfaces), bullet(surfaces[:2])
+    want = DEFAULT_SCORER_CONFIG.config_hash
+    assert _features(whole, whole)["scorer_config_hash"] == want
+    assert _features(half, whole)["scorer_config_hash"] == want
+    for side in (whole[:2], whole[:1]):
+        cut = _features(side, whole)
+        assert not cut["shared_lean"] and cut["scorer_config_hash"] is None and "note" in cut
+
+
+def test_features_still_certifies_a_bullet_whose_land_was_also_searched_alone():
+    # The middle land's own lean is the bullet's median, so searching it alone makes the same
+    # signature and replaces that artifact's record.
+    lands = [_leaning_surface(a, seed=i) for i, a in enumerate((4.0, 6.0, 8.5))]
+    surfaces = [_store_surface(s).handle for s in lands]
+    body = client.post("/v1/steps/bullet-signature", data={"surfaces": ",".join(surfaces)})
+    bullet = body.json()["handles"]
+    alone = client.post("/v1/steps/signature", data={"surface": surfaces[1]}).json()
+    assert alone["handle"] == bullet[1]
+    assert STORE.get(bullet[1]).produced_by["step"] == "signature"
+    assert _features(bullet, bullet)["scorer_config_hash"] == DEFAULT_SCORER_CONFIG.config_hash
+
+
+def test_bullet_signature_step_bounds_its_lands_before_loading_any(monkeypatch):
+    art = _store_surface(_leaning_surface(5.0, seed=0))
+
+    def post(n):
+        return client.post(
+            "/v1/steps/bullet-signature", data={"surfaces": ",".join([art.handle] * n)}
+        )
+
+    two_lands = replace(limits.LIMITS, max_total_bytes=2 * len(art.data))
+    monkeypatch.setattr(limits, "LIMITS", two_lands)
+    assert post(2).status_code == 200
+
+    def load(handle):
+        raise AssertionError("loaded a land of a request over the limit")
+
+    monkeypatch.setattr(steps, "_surface_or_400", load)
+    assert post(3).status_code == 413  # too many bytes
+    monkeypatch.setattr(limits, "LIMITS", replace(two_lands, max_files=1))
+    assert post(2).status_code == 413  # too many lands
+    many = ",".join([art.handle] * 2)
+    assert client.post("/v1/steps/features", data={"a": many, "b": many}).status_code == 413
 
 
 def test_preprocess_step_and_bad_cutoffs():

@@ -73,7 +73,14 @@ def _signature_1d_or_400(handle: str):
 
 
 def _handle_list(raw: str) -> list[str]:
-    return [h.strip() for h in raw.split(",") if h.strip()]
+    """Comma-separated handles, capped at the file count `/v1/compare` allows. A handle can
+    repeat and every repeat costs work, so the artifact cache's size does not bound this."""
+    handles = [h.strip() for h in raw.split(",") if h.strip()]
+    if len(handles) > limits.LIMITS.max_files:
+        raise limits.TooManyFiles(
+            f"{len(handles)} handles exceeds the {limits.LIMITS.max_files}-handle limit"
+        )
+    return handles
 
 
 # --- the artifact store -----------------------------------------------------
@@ -226,6 +233,11 @@ def step_bullet_signature(surfaces: str = Form(...)) -> dict:
     handles = _handle_list(surfaces)
     if not handles:
         raise HTTPException(status_code=400, detail="provide ≥1 surface handle")
+    size = sum(len(_artifact_or_404(h).data) for h in handles)  # before any land is loaded
+    if size > limits.LIMITS.max_total_bytes:
+        raise limits.UploadTooLarge(
+            f"lands of {size} bytes exceed the {limits.LIMITS.max_total_bytes}-byte limit"
+        )
     lands = [_surface_or_400(h) for h in handles]
     traces = bullet_traces(lands, lambda_s=_LAMBDA_S, lambda_c=_LAMBDA_C, orientation=_ORIENTATION)
     params = {
@@ -325,27 +337,36 @@ def step_features(a: str = Form(...), b: str = Form(...)) -> dict:
         "features": bullet_features_dict(cmp),
         "shared_lean": shared,
         # The config to declare to /v1/steps/calibrate. Withheld when a side's lands do not
-        # share one lean, since then the score is not the calibrated bullet scorer's.
+        # share their own consensus lean, since then the score is not the calibrated scorer's.
         "scorer_config_hash": DEFAULT_SCORER_CONFIG.config_hash if shared else None,
         "engine_version": engine_version(),
     }
     if not shared:
         out["note"] = (
-            "At least one side's lands do not share one striae lean, so diag_contrast here "
-            "is not the score the bullet reference calibrates. Make each side with one "
-            "/v1/steps/bullet-signature call."
+            "At least one side's lands do not share the striae lean the bullet scorer would "
+            "give them, so diag_contrast here is not the score the bullet reference "
+            "calibrates. Make each side with one /v1/steps/bullet-signature call and pass "
+            "every handle it returns."
         )
     return out
 
 
 def _one_bullet(handles: list[str]) -> bool:
     """Whether a side's signatures were oriented the way the bullet scorer orients them:
-    under one shared striae lean and axis, as one `bullet-signature` call gives them, or
-    under an orientation that has no bullet consensus."""
+    under the consensus lean of exactly these lands, as one `bullet-signature` call gives
+    them, or under an orientation that has no bullet consensus."""
     arts = [STORE.get(h) for h in handles]
     if all(a.produced_by.get("params", {}).get("orientation") == "spectral" for a in arts):
         return True
-    return len({(a.meta.get("tilt_deg"), a.meta.get("striae_angle_deg")) for a in arts}) == 1
+    if len({(a.meta.get("tilt_deg"), a.meta.get("striae_angle_deg")) for a in arts}) != 1:
+        return False
+    # One lean is not enough: some lands of a bullet still carry the lean of all of them. So
+    # one call must have oriented exactly these lands. Any one record can vouch for the side,
+    # since a step that makes the same signature again replaces the record that was there.
+    # Lands searched alone that agree on a lean need no call, their median is that lean.
+    lands = sorted(a.produced_by["inputs"][a.meta.get("land", 0)] for a in arts)
+    calls = [a.produced_by for a in arts if a.produced_by["step"] == "bullet-signature"]
+    return not calls or any(sorted(c["inputs"]) == lands for c in calls)
 
 
 _CALIBRATE_REASON = (
